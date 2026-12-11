@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LEADBRK</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LEADBRK">
+<meta name="theme-color" content="#111827">
+<!-- 管理アプリ v2（2026-12-11 もち「シンプルでビジュアル化された見やすいダッシュボードを一から」）。
+     読むのは bot の状態ファイルだけ（判定はしない）。操作は今のアプリと同じ manage ワークフロー。
+     トークンは今のアプリと同じ localStorage（sigapp_conn）＝同じブラウザなら入れ直し不要。 -->
+<style>
+:root{--bg:#0f172a;--card:#111c33;--line:#22304d;--ink:#e5e7eb;--mute:#94a3b8;--good:#22c55e;--warn:#f59e0b;--bad:#ef4444;
+  --tq:#3b82f6;--bear:#a855f7;--cash:#475569;--soxl:#06b6d4}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,'Segoe UI',Roboto,'Hiragino Sans',sans-serif}
+body{padding:14px 16px calc(80px + env(safe-area-inset-bottom));max-width:1180px;margin:0 auto}
+a{color:#93c5fd}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.top h1{font-size:1.05em;margin:0;font-weight:700;letter-spacing:.02em}
+.top .name{color:var(--mute);font-size:.82em}
+.top .sp{flex:1}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;font-size:.92em;cursor:pointer;color:#fff;background:#334155}
+.btn:hover{filter:brightness(1.15)}
+.btn.red{background:var(--bad)} .btn.green{background:#16a34a} .btn.blue{background:#2563eb} .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--mute)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(12,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+.c12{grid-column:span 12}.c8{grid-column:span 8}.c4{grid-column:span 4}.c6{grid-column:span 6}.c3{grid-column:span 3}
+@media (max-width:860px){.c8,.c4,.c6,.c3{grid-column:span 12}}
+.k{color:var(--mute);font-size:.78em;margin-bottom:4px}
+.big{font-size:1.9em;font-weight:800;line-height:1.15}
+.mid{font-size:1.25em;font-weight:700}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.bar{display:flex;height:34px;border-radius:9px;overflow:hidden;margin:10px 0 6px;background:#1e293b}
+.bar div{display:flex;align-items:center;justify-content:center;font-size:.8em;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.8em;cursor:default;background:#0b1428}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.dot.ok{background:var(--good)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.info{background:#64748b}
+.lamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lamp{border:1px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer;background:#0b1428}
+.lamp:hover{border-color:#3b4b6b}
+.lamp .t{font-size:.76em;color:var(--mute);display:flex;align-items:center;gap:6px}
+.lamp .v{font-weight:700;margin-top:3px;font-size:.92em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--mute);padding:4px 10px;cursor:pointer;font-size:.8em}
+.seg button.on{background:#1e3a8a;color:#fff}
+svg text{fill:var(--mute);font-size:11px}
+.orders{font-size:.85em;color:var(--mute);margin-top:6px}
+.orders b{color:var(--ink)}
+.muted{color:var(--mute);font-size:.8em}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* モーダル（注意のポップアップ・操作） */
+.ov{position:fixed;inset:0;background:rgba(2,6,23,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
+.ov.show{display:flex}
+.modal{background:#0f1a30;border:1px solid #2b3b5c;border-radius:16px;max-width:520px;width:100%;padding:18px;max-height:90vh;overflow:auto}
+.modal h2{margin:0 0 10px;font-size:1.05em}
+.alert{border-left:4px solid var(--warn);background:#1a2236;border-radius:8px;padding:9px 11px;margin:8px 0;font-size:.9em}
+.alert.bad{border-color:var(--bad)} .alert .s{color:var(--mute);font-size:.86em;margin-top:3px}
+.stopbtn{display:block;width:100%;text-align:left;margin:8px 0;padding:14px 16px;border-radius:12px;font-size:1em}
+.stopbtn small{display:block;font-weight:400;opacity:.85;margin-top:3px;font-size:.82em}
+input{width:100%;padding:10px;border-radius:9px;border:1px solid #2b3b5c;background:#0b1428;color:var(--ink);font-size:1em;margin:4px 0 8px}
+label{font-size:.8em;color:var(--mute)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:#1e293b;border:1px solid #334155;border-radius:10px;padding:10px 14px;font-size:.9em;display:none;z-index:60;max-width:92vw}
+.toast.show{display:block} .toast.bad{border-color:var(--bad)}
+/* スマホ: 下に固定の緊急停止 */
+.dock{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(15,23,42,.95);border-top:1px solid var(--line);display:none;gap:8px;z-index:40}
+@media (max-width:860px){.dock{display:flex}.top .pcStop{display:none}}
+.dock .btn{flex:1;padding:13px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>LEADBRK</h1><span class="name" id="stratName">—</span>
+  <span class="sp"></span>
+  <span class="muted" id="asOf"></span>
+  <button class="btn ghost" onclick="loadAll()" title="読み直す">↻</button>
+  <button class="btn ghost" onclick="openOps()">操作</button>
+  <button class="btn red pcStop" onclick="openStop()">⛔ 緊急停止</button>
+  <button class="btn ghost" onclick="openConn()" title="接続">⚙</button>
+</div>
+
+<div class="grid">
+  <div class="card c8" id="hero">
+    <div class="k" id="heroK">次の取引日</div>
+    <div class="big" id="heroTitle">—</div>
+    <div class="bar" id="heroBar"></div>
+    <div class="chips" id="heroChips"></div>
+    <div class="orders" id="heroOrders"></div>
+  </div>
+  <div class="card c4">
+    <div class="k">総資産（ウィブル証券・米ドル）</div>
+    <div class="big" id="eq">—</div>
+    <div class="row" style="margin-top:10px;gap:18px">
+      <div><div class="k">今月</div><div class="mid" id="rM">—</div></div>
+      <div><div class="k">先月</div><div class="mid" id="rP">—</div></div>
+      <div><div class="k">始めてから</div><div class="mid" id="rA">—</div></div>
+    </div>
+    <div class="muted" style="margin-top:8px" id="eqNote">入出金を除いた増減（時間加重）</div>
+  </div>
+
+  <div class="card c12">
+    <div class="row"><div class="k" style="margin:0">口座の推移と戦略の理論値</div><span class="sp" style="flex:1"></span>
+      <div class="seg" id="rng"><button data-d="30">1か月</button><button data-d="90">3か月</button><button data-d="0" class="on">全部</button></div></div>
+    <div id="chart" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card c12">
+    <div class="k">状態（押すと詳しく）</div>
+    <div class="lamps" id="lamps"></div>
+  </div>
+
+  <div class="card c6">
+    <div class="k">LEADBRK（先導株の強さ）</div>
+    <div id="lbk"></div>
+  </div>
+  <div class="card c6">
+    <div class="k">PCR_ADAPT（翌日の OFF の判定）</div>
+    <div id="pcr"></div>
+  </div>
+</div>
+<div class="muted" style="margin:14px 2px">細かいグラフ・表は PC の今の管理アプリ（docs/app/index.html）にあります。</div>
+
+<div class="dock"><button class="btn red" onclick="openStop()">⛔ 緊急停止</button><button class="btn" onclick="openOps()">操作</button><button class="btn ghost" onclick="loadAll()">↻</button></div>
+
+<div class="ov" id="ov" onclick="if(event.target===this)closeOv()"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pct=(x,k=1)=>x==null||isNaN(x)?'—':(x>=0?'+':'')+(x*100).toFixed(k)+'%';
+const usd=x=>x==null?'—':'$'+Math.round(x).toLocaleString('en-US');
+if(localStorage.getItem('app2_lock'))localStorage.removeItem('sigapp_conn');   // 鍵をかけた端末に平文のトークンを残さない（今のアプリが書いても消す・Codex #320）
+let CONN=localStorage.getItem('app2_lock')?null:JSON.parse(localStorage.getItem('sigapp_conn')||'null');   // 鍵があれば解除するまで持たない
+const cleanPat=s=>(s||'').replace(/[^A-Za-z0-9_]/g,'');
+const hdr=()=>({'Authorization':'token '+cleanPat(CONN.pat),'Accept':'application/vnd.github+json'});
+const api=p=>`https://api.github.com/repos/${CONN.owner}/${CONN.repo}/`+p;
+function b64(s){const bin=atob((s||'').replace(/\s/g,''));return new TextDecoder('utf-8').decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));}
+async function getFile(path){
+  const r=await fetch(api('contents/'+path+'?ref='+CONN.branch+'&_='+Date.now()),{headers:hdr()});
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error('読み込めない '+r.status+' '+path);
+  return b64((await r.json()).content);
+}
+async function getJson(path){try{const t=await getFile(path);return t?JSON.parse(t):null;}catch(e){return null;}}
+function toast(msg,bad){const t=$('toast');t.textContent=msg;t.className='toast show'+(bad?' bad':'');clearTimeout(t._h);t._h=setTimeout(()=>t.className='toast',bad?9000:4500);}
+
+// config.yaml の「節: 項目」を 1 つ読む（字下げ 2 の項目だけ）
+function cfgGet(text,sec,key){
+  const lines=(text||'').split('\n');let inSec=false;
+  for(const l of lines){
+    if(/^\S/.test(l)){inSec=l.startsWith(sec+':');continue;}
+    if(inSec){const m=new RegExp('^  '+key+':\\s*"?([^"#\\s]*)"?').exec(l);if(m)return m[1];}
+  }
+  return null;
+}
+
+let D={};   // 読み込んだもの
+async function loadAll(quiet){
+  if(!CONN||!CONN.pat){if(lockInfo())openUnlock();else openConn();return;}
+  try{
+    const [cfg,bot,hold,reh,lbk,pcr,perf,health,c41,v10s,comp,usage]=await Promise.all([
+      getFile('config.yaml'),getJson('bot_state.json'),getJson('leadbrk_state/webull_hold.json'),
+      getJson('leadbrk_state/webull_rehearsal.json'),getJson('leadbrk_state/dashboard.json'),
+      getJson('leadbrk_state/pcr_adapt/dashboard.json'),getJson('leadbrk_state/performance.json'),
+      getJson('leadbrk_state/health.json'),getJson('leadbrk_state/v10/c41_auto.json'),
+      getJson('leadbrk_state/v10/state.json'),getJson('review/components/state.json'),
+      getJson('leadbrk_state/actions_usage.json')]);
+    if(cfg==null)throw new Error('config.yaml が読めません（トークンの権限を確認）');
+    D={cfg,bot:bot||{},hold:hold||{},reh,lbk,pcr,perf,health,c41,v10s,comp,usage};
+    render();
+    if(quiet)return;
+    if(location.hash==='#stop'){history.replaceState(null,'',location.pathname);openStop();}
+    else showAlerts(false);
+  }catch(e){toast(e.message,true);}
+}
+
+// ---- 設定から今の戦略 ----
+function strat(){
+  const c=D.cfg, active=cfgGet(c,'strategy','active'), pApply=cfgGet(c,'pcr_adapt','apply')==='true',
+    mode=cfgGet(c,'pcr_adapt','mode'), v10a=cfgGet(c,'v10','apply')==='true', variant=cfgGet(c,'v10','variant')||'attack',
+    ivRule=cfgGet(c,'pcr_adapt','iv_rule')||'v0.7', exec=cfgGet(c,'webull','execution')||'off', c41m=cfgGet(c,'v10','c41');
+  const ls=active==='LEADBRK_TQQQ'&&pApply&&mode==='C';
+  const choice=ls?(variant==='defense'?'LEADBRK_TQQQ-D + PCR_ADAPT_LS':'LEADBRK_TQQQ + PCR_ADAPT_LS'):(active||'—');
+  const c41state=c41m==='true'?'本番':(c41m==='auto'?((D.c41&&D.c41.state)||'一時停止中'):'予行中');
+  const lbName=v10a?(variant==='defense'?'LEADBRK_TQQQ-D v1.0':'LEADBRK_TQQQ v1.0'):'LEADBRK_TQQQ '+((D.lbk&&D.lbk.version)||'');
+  const name=ls?`${lbName} ＋ PCR_ADAPT ${ivRule}_LS`+(v10a&&c41state!=='本番'?`（C41 は${c41state}）`:''):choice;
+  return {active,ls,choice,variant,v10a,k:variant==='defense'?0.5:0.67,exec,c41state,name};
+}
+
+// ---- 描画 ----
+function render(){
+  const S=strat(), L=D.lbk, P=D.pcr;
+  $('stratName').textContent=S.name;
+  $('asOf').textContent=P&&P.as_of?P.as_of+' の終値で判定':'';
+  renderHero(S,L,P); renderEquity(); renderLamps(S); renderLbk(L); renderPcr(P);
+}
+function renderHero(S,L,P){
+  const Lv=L&&L.L!=null?L.L:(P&&P.leadbrk_L);
+  if(Lv==null){$('heroTitle').textContent='判定がまだありません';return;}
+  const R=Lv/3, off=!!(S.ls&&P&&P.hold===0), bear=(P&&P.bear&&P.bear.choice)||'SQQQ';
+  const vt=D.v10s&&D.v10s.vt!=null?D.v10s.vt:1;
+  const tq=off?0:(S.v10a&&S.ls?R*S.k*vt:R), br=off?R:0, cash=Math.max(0,1-tq-br);
+  $('heroK').textContent='次の取引日の寄り'+(P&&P.as_of?`（${P.as_of} の米国終値で判定）`:'');
+  $('heroTitle').innerHTML=off?`<span style="color:var(--bear)">OFF日</span>　${bear} ${Math.round(br*100)}%`:
+    `TQQQ ${Math.round(tq*1000)/10}%`+(cash>0.005?` <span class="muted" style="font-size:.5em">残りは現金</span>`:'');
+  const seg=(w,col,lab)=>w>0.004?`<div style="width:${w*100}%;background:${col}">${w>0.08?lab+' '+Math.round(w*100)+'%':''}</div>`:'';
+  $('heroBar').innerHTML=seg(tq,'var(--tq)','TQQQ')+seg(br,'var(--bear)',bear)+seg(cash,'var(--cash)','現金');
+  // 理由のチップ（色＝そのことが今どちら向きか）
+  const ch=[];
+  const st=L?(L.stage===0?'平常':L.stage===1?'崩れ 1 段':'崩れ 2 段'):'—';
+  ch.push(chip(L&&L.stage===0?'ok':'warn',`LEADBRK L=${Lv}（${st}）`,'先導株の強さの段。L=3 が全力'));
+  if(S.ls&&P){
+    const src={small_only:'小口版',v03_only:'v0.3',both:'v0.3 と小口版'}[P.or_source]||'';
+    ch.push(chip(P.hold===0?'bad':(P.blocked?'warn':'ok'),P.hold===0?`PCR OFF（${src||'票'}）`:(P.blocked?'PCR 休止中':'PCR 保有'),'プット・コールの比から翌日の日中を外すか'));
+    const iv=P.iv; if(iv){const unk=iv.usable===false||iv.src==='none'||iv.chg7==null;
+      ch.push(chip(unk?'warn':(iv.skipped?'warn':'info'),unk?'S3 判定できない':(iv.skipped?'S3 で見送り':iv.flag?'S3 点灯':'S3 消灯'),`VXN ${iv.vxn??iv.est??'—'}・7 日 ${pct(iv.chg7)}`));}
+    if(P.bear) ch.push(chip('info',`ベア ${bear}`,'OFF日に持つベア ETF（M0）'));
+  }
+  if(S.v10a&&S.ls){ch.push(chip(vt<1?'warn':'ok',`VT ${vt}`,'NDX の 10 日のボラで比率を下げる係数（1 が上限）'));
+    ch.push(chip(S.c41state==='本番'?'ok':'info',`C41 ${S.c41state}`,(D.c41&&D.c41.why)||''));}
+  if(L&&L.sub&&L.sub.below_ma200) ch.push(chip('warn',`QQQ < MA200（${pct(L.sub.dist_ma200)}）`,'QQQ が 200 日線の下'));
+  $('heroChips').innerHTML=ch.join('');
+  const r=D.reh;
+  $('heroOrders').innerHTML=r&&r.planned&&r.planned.length?`予定の注文（${esc(r.session)}・予行）: `+
+    r.planned.map(o=>`<b>${o.side==='BUY'?'買い':'売り'} ${esc(o.symbol)} ${o.quantity} 株</b>`).join('　'):(r?'予定の注文: なし（比率どおり）':'');
+}
+function chip(lv,txt,title){return `<span class="chip" title="${esc(title)}"><span class="dot ${lv}"></span>${esc(txt)}</span>`;}
+
+// ---- 口座 ----
+let RANGE=0;
+document.querySelectorAll('#rng button').forEach(b=>b.onclick=()=>{RANGE=+b.dataset.d;document.querySelectorAll('#rng button').forEach(x=>x.classList.toggle('on',x===b));renderEquity();});
+function equitySeries(){
+  const eq=((D.perf&&D.perf.account&&D.perf.account.equity)||[]).filter(e=>e&&e.equity>0);
+  if(!eq.length)return null;
+  // 時間加重の指数（入出金 flow を除く）。同じ日の点は最後の 1 点
+  let idx=1;const pts=[];
+  eq.forEach((e,i)=>{if(i>0){const prev=eq[i-1].equity;idx*= (e.equity-(e.flow||0))/prev;}
+    const d=String(e.ts).slice(0,10);if(pts.length&&pts[pts.length-1].d===d)pts.pop();pts.push({d,idx,eq:e.equity});});
+  return pts;
+}
+function retSince(pts,d){const base=[...pts].reverse().find(p=>p.d<d);return base?pts[pts.length-1].idx/base.idx-1:pts[pts.length-1].idx/pts[0].idx-1;}
+function renderEquity(){
+  const pts=equitySeries();
+  if(!pts){$('eq').textContent='—';$('chart').innerHTML='<div class="muted">口座の記録がまだありません</div>';return;}
+  const last=pts[pts.length-1], m0=last.d.slice(0,8)+'01';
+  const pm=new Date(m0+'T00:00:00Z');pm.setUTCMonth(pm.getUTCMonth()-1);const p0=pm.toISOString().slice(0,10);
+  const atM=[...pts].reverse().find(p=>p.d<m0), atP=[...pts].reverse().find(p=>p.d<p0);
+  $('eq').textContent=usd(last.eq);
+  const setR=(id,v)=>{$(id).textContent=pct(v);$(id).className='mid '+(v==null?'':v>=0?'pos':'neg');};
+  const pBase=atP||(pts[0].d<m0?pts[0]:null);
+  setR('rM',retSince(pts,m0)); setR('rP',atM&&pBase&&atM!==pBase?atM.idx/pBase.idx-1:null); setR('rA',last.idx/pts[0].idx-1);
+  // 理論値（今の戦略・寄り→次の寄り）を口座の最初の日から
+  const md=D.perf&&D.perf.model, key=D.perf&&D.perf.current, mr=md&&md.ret&&md.ret[key];
+  let model=[];
+  if(mr){let v=1;md.dates.forEach((d,i)=>{if(d<pts[0].d)return;model.push({d,idx:v});v*=1+(mr[i]||0);});}
+  let from=pts[0].d; if(RANGE){const t=new Date(last.d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()-RANGE);from=t.toISOString().slice(0,10);}
+  const A=pts.filter(p=>p.d>=from), M=model.filter(p=>p.d>=from&&p.d<=last.d);
+  const a0=A[0].idx, mb=M.length?M[0].idx:1;
+  const sA=A.map(p=>({d:p.d,v:p.idx/a0-1})), sM=M.map(p=>({d:p.d,v:p.idx/mb-1}));
+  $('chart').innerHTML=lineChart([{s:sA,col:'#e5e7eb',w:2.2,lab:'口座'},{s:sM,col:'#60a5fa',w:1.4,dash:'5 4',lab:'理論値'}],$('chart').clientWidth,window.innerWidth<860?200:240);
+}
+function lineChart(series,W,H){
+  W=Math.max(280,Math.round(W||600));H=H||230;const pl=44,pr=10,pt=10,pb=22;
+  const dates=[...new Set(series.flatMap(x=>x.s.map(p=>p.d)))].sort();
+  if(dates.length<2)return '<div class="muted">点が足りません</div>';
+  const xi=Object.fromEntries(dates.map((d,i)=>[d,i])), vals=series.flatMap(x=>x.s.map(p=>p.v));
+  let lo=Math.min(0,...vals),hi=Math.max(0,...vals);if(hi-lo<0.02){hi+=0.01;lo-=0.01;}
+  const X=d=>pl+(W-pl-pr)*xi[d]/(dates.length-1), Y=v=>pt+(H-pt-pb)*(hi-v)/(hi-lo);
+  let g='';
+  const st=[0.01,0.02,0.05,0.1,0.2,0.5,1].find(x=>(hi-lo)/x<=5)||1;   // 目盛りはきりのよい刻み
+  for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st){g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1e2a44"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end">${pct(v,0)}</text>`;}
+  g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="#475569"/>`;
+  [0,Math.floor((dates.length-1)/2),dates.length-1].forEach(i=>g+=`<text x="${X(dates[i])}" y="${H-6}" text-anchor="middle">${dates[i].slice(5)}</text>`);
+  series.forEach(x=>{if(!x.s.length)return;g+=`<polyline fill="none" stroke="${x.col}" stroke-width="${x.w}" ${x.dash?`stroke-dasharray="${x.dash}"`:''} points="${x.s.map(p=>X(p.d)+','+Y(p.v)).join(' ')}"/>`;
+    const e=x.s[x.s.length-1];g+=`<text x="${X(e.d)-4}" y="${Y(e.v)-6}" text-anchor="end" style="fill:${x.col}">${x.lab} ${pct(e.v)}</text>`;});
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${g}</svg>`;
+}
+
+// ---- 状態のランプ（と注意のポップアップの元） ----
+let LAMPS=[];
+function hoursSince(iso){const t=Date.parse(iso||'');return isNaN(t)?1e9:(Date.now()-t)/3600000;}
+function renderLamps(S){
+  const B=D.bot, lv=B.paused?(Number(B.level)||2):0, L=[];
+  // 自動発注
+  if(lv) L.push({n:'自動発注',lv:'bad',v:`止めている（段階${lv}）`,d:`理由: ${B.reason||'—'}（${B.ts||''}）。再開は「操作」から。`,alert:true});
+  else if(S.exec!=='live') L.push({n:'自動発注',lv:'warn',v:S.exec==='dry'?'試し運転（出さない）':'オフ',d:'config の webull.execution が live ではありません。',alert:true});
+  else L.push({n:'自動発注',lv:'ok',v:'発注する',d:'ウィブル証券で自動発注しています。'});
+  if(D.hold&&D.hold.hold) L.push({n:'売らない',lv:'warn',v:'売らない中',d:`${(D.hold.ts||'').slice(0,10)} から何も売りません（買いは戦略どおり）。`,alert:true});
+  // 予行
+  const r=D.reh;
+  if(!r) L.push({n:'寄り前の予行',lv:'warn',v:'記録なし',d:'webull_rehearsal.json がありません。'});
+  else if(!r.ok) L.push({n:'寄り前の予行',lv:'bad',v:'問題あり',d:(r.problems||[]).join(' ／ ')||'—',alert:true});
+  else L.push({n:'寄り前の予行',lv:hoursSince(r.at)>96?'warn':'ok',v:r.session||'OK',d:(r.notes||[]).join(' ／ ')||'問題なし'});
+  // データ
+  const H=D.health, items=(H&&H.items)||[], stale=H?hoursSince(H.generated_at)>120:true;
+  const bad=items.filter(i=>i.level==='error');
+  L.push({n:'データと判定',lv:stale||bad.length?'bad':(items.length?'warn':'ok'),v:stale?'更新が止まっている':(items.length?`${items.length} 件の注意`:'問題なし'),
+    d:(stale?'健全性の更新が 5 日以上ありません（判定ランが止まっている可能性）。':'')+items.map(i=>`${i.item}: ${i.msg}`).join(' ／ '),alert:stale||items.length>0});
+  const P=D.pcr;
+  if(P&&(P.fetch_ok===false||P.fetch_ok==='False')) L.push({n:'PCR の取得',lv:'bad',v:'失敗',d:'取得に失敗したので OFF にしません。'+(P.note||''),alert:true});
+  // C41
+  if(S.v10a) L.push({n:'C41（SOXL 入れ替え）',lv:S.c41state==='停止'?'bad':(S.c41state==='本番'?'ok':'info'),v:S.c41state,d:(D.c41&&D.c41.why)||'',alert:S.c41state==='停止'});
+  // 要素の停止の影
+  const rules=(D.comp&&D.comp.rules)||{}, nm={m0_fast:'M0 の速い一時停止',off_fast:'OFF の速い一時停止',off_slow:'OFF の本停止',m0_slow:'M0 の本停止',c41_fast:'C41 の速い一時停止'};
+  const on=Object.keys(nm).filter(k=>rules[k]&&rules[k].on&&k!=='c41_fast');
+  L.push({n:'要素の停止（影）',lv:on.length?'warn':'ok',v:on.length?on.map(k=>nm[k]).join('・'):'なし',
+    d:Object.keys(nm).filter(k=>rules[k]).map(k=>`${nm[k]}: ${rules[k].on?'入っている':'なし'}（${pct(rules[k].sum)}）`).join(' ／ ')+'。記録と知らせだけで発注には効きません（C41 を除く）。',alert:on.length>0});
+  // Actions
+  const u=D.usage;
+  if(u) L.push({n:'Actions の使用量',lv:u.level==='over'?'warn':'info',v:`${(u.forecast&&u.forecast.used)||'—'} / ${u.quota} 分`,d:`見込み ${(u.forecast&&u.forecast.projected)||'—'} 分（超過の課金は気にしない・S100）。`});
+  LAMPS=L;
+  $('lamps').innerHTML=L.map((x,i)=>`<div class="lamp" onclick="lampInfo(${i})"><div class="t"><span class="dot ${x.lv}"></span>${esc(x.n)}</div><div class="v">${esc(x.v)}</div></div>`).join('');
+}
+function lampInfo(i){const x=LAMPS[i];openModal(`<h2><span class="dot ${x.lv}"></span> ${esc(x.n)}: ${esc(x.v)}</h2><div style="font-size:.9em;line-height:1.6">${esc(x.d||'—')}</div><div class="row" style="margin-top:14px"><span style="flex:1"></span><button class="btn" onclick="closeOv()">閉じる</button></div>`);}
+function alertKey(a){return a.n+'|'+a.v+'|'+a.d;}
+function showAlerts(force){
+  const al=LAMPS.filter(a=>a.alert);
+  let seen={};try{seen=JSON.parse(localStorage.getItem('app2_seen')||'{}');}catch(e){}
+  const fresh=force?al:al.filter(a=>!seen[alertKey(a)]);
+  if(!fresh.length)return;
+  openModal(`<h2>⚠ 確認してください</h2>`+fresh.map(a=>`<div class="alert ${a.lv==='bad'?'bad':''}"><b>${esc(a.n)}: ${esc(a.v)}</b><div class="s">${esc(a.d)}</div></div>`).join('')+
+    `<div class="row" style="margin-top:12px"><span style="flex:1"></span><button class="btn blue" onclick="ackAlerts()">確認した</button></div>`);
+  window._fresh=fresh;
+}
+function ackAlerts(){let seen={};try{seen=JSON.parse(localStorage.getItem('app2_seen')||'{}');}catch(e){}
+  (window._fresh||[]).forEach(a=>seen[alertKey(a)]=Date.now());localStorage.setItem('app2_seen',JSON.stringify(seen));closeOv();}
+
+// ---- LEADBRK・PCR の中身（小さく） ----
+function renderLbk(L){
+  if(!L){$('lbk').innerHTML='<div class="muted">まだありません</div>';return;}
+  const e=L.exit||{}, s=L.series||{};
+  const n=Math.min(130,(s.date||[]).length), sl=k=>(s[k]||[]).slice(-n);
+  const d=sl('date'), rel=sl('rel120'), q=sl('q10');
+  const series=[{s:d.map((x,i)=>({d:x,v:rel[i]})).filter(p=>p.v!=null),col:'#e5e7eb',w:2,lab:'REL120'},{s:d.map((x,i)=>({d:x,v:q[i]})).filter(p=>p.v!=null),col:'#f59e0b',w:1.4,dash:'4 3',lab:'退出の線'}];
+  $('lbk').innerHTML=`<div class="row" style="gap:18px"><div><div class="k">REL120</div><div class="mid ${e.below?'neg':''}">${pct(e.rel120)}</div></div>`+
+    `<div><div class="k">退出の線（分位10%）</div><div class="mid">${pct(e.q10)}</div></div>`+
+    `<div><div class="k">線の下</div><div class="mid">${e.streak||0} / ${e.confirm||5} 日</div></div></div>`+
+    lineChart(series,$('lbk').clientWidth,170);
+}
+function renderPcr(P){
+  if(!P){$('pcr').innerHTML='<div class="muted">まだありません</div>';return;}
+  const row=(lab,w)=>`<tr><td>${lab}</td>`+[126,252,504].map(n=>{const x=(P.windows||[]).find(v=>v.n===n);const o=w==='s'?(x&&x.small):x;
+    return `<td style="text-align:center">${o?(o.out?'<span class="dot bad"></span>':'<span class="dot ok"></span>'):'—'}</td>`;}).join('')+'</tr>';
+  $('pcr').innerHTML=`<div class="mid" style="color:${P.hold===0?'var(--bad)':'var(--good)'}">${P.hold===0?'翌日は OFF日':(P.blocked?'休止中（保有）':(P.iv&&P.iv.skipped?'S3 で見送り（保有）':'保有'))}</div>`+
+    `<table style="width:100%;margin-top:8px;font-size:.85em;border-collapse:collapse"><tr class="muted"><td>票（赤＝OFF）</td><td style="text-align:center">126 日</td><td style="text-align:center">252 日</td><td style="text-align:center">504 日</td></tr>`+
+    row(P.hold_v03===1&&(P.out_votes||0)>=2&&P.hold===0?'v0.3（休止中）':'v0.3')+row('小口','s')+`</table>`+
+    `<div class="muted" style="margin-top:6px">${P.blocked?`OFF明けの休止（残り ${P.cooldown_left} 日）。`:''}v0.3・小口のどちらかで 2 票以上なら OFF（v0.3 は休止中は数えない）。</div>`;
+}
+
+// ---- モーダル ----
+function openModal(html){$('modal').innerHTML=html;$('ov').classList.add('show');}
+function closeOv(){$('ov').classList.remove('show');}
+
+// ---- 操作（manage ワークフロー） ----
+let _busy=false;
+async function manageRuns(){
+  const j=await (await fetch(api('actions/workflows/manage.yml/runs?event=workflow_dispatch&per_page=20&_='+Date.now()),{headers:hdr()})).json();
+  return j.workflow_runs||[];
+}
+// 押した後に新しく出た manage の実行だけを待つ（押す前からある実行を取り違えない・Codex #319）。
+// 終わったら読み直し、状態ファイルで効いたことを確かめる（verify）。
+async function dispatch(inputs,label,verify){
+  if(_busy){toast('処理中です',true);return false;}
+  _busy=true;
+  try{
+    let before=new Set();try{before=new Set((await manageRuns()).map(x=>x.id));}catch(e){}
+    const t0=Date.now();
+    const r=await fetch(api('actions/workflows/manage.yml/dispatches'),{method:'POST',headers:{...hdr(),'Content-Type':'application/json'},body:JSON.stringify({ref:CONN.branch,inputs})});
+    if(r.status!==204)throw new Error(`${label}: 起動できません（${r.status}）。トークンに Actions の書き込み権限が要ります`);
+    toast(`⏳ ${label} を反映中…（1 分ほど）`);
+    let run=null;
+    while(Date.now()-t0<180000){
+      await new Promise(s=>setTimeout(s,4000));
+      try{if(!run){const c=(await manageRuns()).filter(x=>!before.has(x.id)&&Date.parse(x.created_at)>=t0-30000);
+              run=c.length?c[c.length-1]:null;}                       // 新しい順なので末尾＝押した直後に最も近い実行
+          else run=await (await fetch(api('actions/runs/'+run.id),{headers:hdr()})).json();}catch(e){}
+      if(run&&run.status==='completed'){
+        if(run.conclusion!=='success')throw new Error(`${label} が失敗しました（${run.conclusion}）`);
+        for(let i=0;i<4;i++){await new Promise(s=>setTimeout(s,2500));await loadAll(true);if(!verify||verify())break;}
+        if(verify&&!verify())throw new Error(`${label}: 実行は終わったが状態ファイルに反映が見えません。↻ で確かめてください`);
+        toast(`✓ ${label}`);return true;
+      }
+    }
+    throw new Error(`${label} の反映を確かめられません。少ししてから ↻`);
+  }catch(e){toast(e.message,true);return false;}finally{_busy=false;}
+}
+function openStop(){
+  const B=D.bot||{}, lv=B.paused?(Number(B.level)||2):0, hold=!!(D.hold&&D.hold.hold);
+  openModal(`<h2>⛔ 緊急停止</h2>`+(lv?`<div class="alert bad"><b>いま止めています（段階${lv}）</b></div>`:'')+
+    `<button class="btn red stopbtn" onclick="doStop(2)">止める（何も出さない）<small>おすすめ。保有はそのまま、次の注文から止まる</small></button>`+
+    `<button class="btn stopbtn" style="background:#b45309" onclick="doStop(1)">買いだけ止める<small>売りは続ける</small></button>`+
+    `<button class="btn stopbtn" style="background:#7f1d1d" onclick="doStop(3)">全部売って止める<small>取引時間中ならすぐ TQQQ・ベアを全部売る（取り消せない）</small></button>`+
+    (lv?`<button class="btn green stopbtn" onclick="doResume()">再開する</button>`:'')+
+    `<button class="btn stopbtn" style="background:#334155" onclick="doHold(${!hold})">${hold?'「売らない」をやめる':'売らない'}<small>${hold?'次の寄りで比率に合わせ直す':'税の区分の変更のため。何も売らない・買いは戦略どおり'}</small></button>`+
+    `<div class="muted">止めても判定と知らせは続きます。効くのは次の段階（寄り 09:29・引け 5 分前 ET）から。</div>`+
+    `<div class="row" style="margin-top:10px"><span style="flex:1"></span><button class="btn ghost" onclick="closeOv()">閉じる</button></div>`);
+}
+async function doStop(level){
+  const what={1:'新しい買いを止めます',2:'すべての注文を止めます',3:'TQQQ・ベアを全部売って止めます'}[level];
+  if(!confirm(`${what}。よろしいですか？`))return;
+  if(level===3&&!confirm('本当に全部売りますか？（取り消せません）'))return;
+  closeOv();await dispatch({action:'bot_pause',level:String(level),reason:'管理アプリ v2 の緊急停止'},`停止（段階${level}）`,()=>D.bot&&D.bot.paused&&Number(D.bot.level||2)===level);
+}
+async function doResume(){if(!confirm('自動発注を再開します。よろしいですか？'))return;closeOv();await dispatch({action:'bot_resume'},'再開',()=>D.bot&&!D.bot.paused);}
+async function doHold(on){if(!confirm(on?'「売らない」にします。よろしいですか？':'「売らない」をやめて再開します。よろしいですか？'))return;closeOv();await dispatch({action:on?'wb_hold':'wb_unhold'},on?'売らない':'売らないをやめる',()=>!!(D.hold&&D.hold.hold)===on);}
+function openOps(){
+  const S=strat(), A='LEADBRK_TQQQ + PCR_ADAPT_LS', Dd='LEADBRK_TQQQ-D + PCR_ADAPT_LS';
+  const sb=(nm,lab,sub)=>`<button class="btn ${S.choice===nm?'blue':''}" style="flex:1;padding:12px" ${S.choice===nm?'disabled':''} onclick="doStrategy('${nm}')">${lab}<br><small style="font-weight:400">${sub}</small></button>`;
+  openModal(`<h2>操作</h2>`+
+    `<div class="k">戦略</div><div class="row">${sb(A,'攻め','v1.0（k 0.67）')}${sb(Dd,'守り','-D v1.0（k 0.5）')}</div>`+
+    (S.choice!==A&&S.choice!==Dd?`<div class="muted" style="margin-top:4px">いまは「${esc(S.choice)}」。ほかの戦略は今の管理アプリから。</div>`:'')+
+    `<div class="muted" style="margin-top:14px">入金: ウィブル証券の米ドルが増えたら bot が自動で見つけ、次の寄りで比率どおりに買います（記録は要りません）。</div>`+
+    `<div class="row" style="margin-top:14px"><span style="flex:1"></span>`+
+    `<button class="btn red" onclick="openStop()">⛔ 緊急停止</button><button class="btn ghost" onclick="closeOv()">閉じる</button></div>`);
+}
+async function doStrategy(name){
+  if(!confirm(`戦略を「${name}」に切り替えます。保有は売りません。次の判定から効きます。よろしいですか？`))return;
+  closeOv();await dispatch({action:'strategy_set',strategy:name},'戦略の切り替え',()=>strat().choice===name);
+}
+// ---- 接続と鍵（トークンをパスキーか PIN で暗号化して保存・2026-12-11 もち・S124） ----
+// 鍵をかけると、トークンは端末に暗号文だけ（app2_lock）。開くたびにパスキー（顔・指紋）か PIN で解いてメモリにだけ置く。
+// パスキーは WebAuthn の PRF（パスキーから毎回同じ秘密を出す仕組み）で AES-GCM の鍵を作る。PIN は PBKDF2（31 万回）。
+const enc=new TextEncoder(), dec=new TextDecoder();
+const u8b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))), b64u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+function lockInfo(){try{return JSON.parse(localStorage.getItem('app2_lock')||'null');}catch(e){return null;}}
+async function aesKeyFromPrf(prf){return crypto.subtle.importKey('raw',prf,'AES-GCM',false,['encrypt','decrypt']);}
+async function aesKeyFromPin(pin,salt){const base=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function sealConn(key,mode,extra){const iv=rnd(12);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(CONN)));
+  localStorage.setItem('app2_lock',JSON.stringify({mode,iv:u8b64(iv),ct:u8b64(ct),...extra}));
+  localStorage.removeItem('sigapp_conn');}                              // 平文のトークンは消す
+async function openSeal(key,L){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64u8(L.iv)},key,b64u8(L.ct));CONN=JSON.parse(dec.decode(pt));}
+async function prfGet(credId,salt){
+  const a=await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:credId}],userVerification:'required',
+    extensions:{prf:{eval:{first:salt}}}}});
+  const r=a.getClientExtensionResults().prf;
+  if(!r||!r.results||!r.results.first)throw new Error('この端末・ブラウザはパスキーでの暗号化（PRF）に対応していません。PIN を使ってください');
+  return new Uint8Array(r.results.first);
+}
+async function lockPasskey(){
+  try{
+    if(!window.PublicKeyCredential)throw new Error('この端末はパスキーに対応していません');
+    const salt=rnd(32);
+    const c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'LEADBRK'},
+      user:{id:rnd(16),name:'leadbrk',displayName:'LEADBRK 管理アプリ'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{residentKey:'preferred',userVerification:'required'},extensions:{prf:{eval:{first:salt}}}}});
+    const ext=c.getClientExtensionResults().prf||{};
+    if(ext.enabled===false)throw new Error('この端末・ブラウザはパスキーでの暗号化（PRF）に対応していません。PIN を使ってください');
+    const prf=ext.results&&ext.results.first?new Uint8Array(ext.results.first):await prfGet(new Uint8Array(c.rawId),salt);
+    await sealConn(await aesKeyFromPrf(prf),'passkey',{cred:u8b64(c.rawId),salt:u8b64(salt)});
+    closeOv();toast('✓ パスキーで鍵をかけました');
+  }catch(e){toast(e.message||String(e),true);}
+}
+async function lockPin(){
+  const pin=prompt('PIN（6 桁以上の数字か文字）を決めてください');if(!pin)return;
+  if(pin.length<6){toast('6 桁以上にしてください',true);return;}
+  if(prompt('もう一度入れてください')!==pin){toast('一致しません',true);return;}
+  const salt=rnd(16);await sealConn(await aesKeyFromPin(pin,salt),'pin',{salt:u8b64(salt)});
+  closeOv();toast('✓ PIN で鍵をかけました');
+}
+function openUnlock(){
+  const L=lockInfo();
+  openModal(`<h2>🔒 ロックを解除</h2>`+(L.mode==='passkey'?
+    `<button class="btn blue stopbtn" onclick="unlockPasskey()">パスキーで開く<small>顔・指紋・端末のロック</small></button>`:
+    `<label>PIN</label><input id="uPin" type="password" inputmode="text" autocomplete="off" onkeydown="if(event.key==='Enter')unlockPin()"><button class="btn blue" onclick="unlockPin()">開く</button>`)+
+    `<div class="muted" style="margin-top:12px">開けないとき: <a href="#" onclick="resetLock();return false">鍵を消してトークンを入れ直す</a></div>`);
+  if(L.mode==='passkey')setTimeout(unlockPasskey,50);
+}
+async function unlockPasskey(){const L=lockInfo();
+  try{await openSeal(await aesKeyFromPrf(await prfGet(b64u8(L.cred),b64u8(L.salt))),L);closeOv();loadAll();}
+  catch(e){toast('開けません: '+(e.message||e),true);}}
+async function unlockPin(){const L=lockInfo();
+  try{await openSeal(await aesKeyFromPin($('uPin').value,b64u8(L.salt)),L);closeOv();loadAll();}
+  catch(e){toast('PIN が違います',true);}}
+function resetLock(){if(!confirm('鍵とトークンをこの端末から消します。トークンを入れ直せば使えます。よろしいですか？'))return;
+  localStorage.removeItem('app2_lock');CONN=null;closeOv();openConn();}
+function openConn(){
+  const c=CONN||{owner:'mtdk57-maker',repo:'trade',branch:'main',pat:''}, L=lockInfo();
+  openModal(`<h2>接続</h2><div class="muted">GitHub のトークン（Contents: 読み取り・Actions: 読み書き）。この端末のブラウザだけに保存します。</div>`+
+    `<label>トークン</label><input id="cPat" type="password" value="${esc(c.pat)}" autocomplete="off">`+
+    `<div class="row"><div style="flex:1"><label>owner</label><input id="cOwn" value="${esc(c.owner)}"></div><div style="flex:1"><label>repo</label><input id="cRepo" value="${esc(c.repo)}"></div><div style="flex:1"><label>branch</label><input id="cBr" value="${esc(c.branch)}"></div></div>`+
+    `<div class="row"><button class="btn blue" onclick="saveConn()">接続</button><span style="flex:1"></span>`+
+    (CONN||L?`<button class="btn ghost" onclick="forget()">この端末から消す</button>`:'')+`<button class="btn ghost" onclick="closeOv()">閉じる</button></div>`+
+    (CONN&&CONN.pat?`<div class="k" style="margin-top:16px">🔒 鍵（開くたびに解除が要る・トークンは暗号化して保存）</div>`+
+      (L?`<div class="muted">いま: ${L.mode==='passkey'?'パスキー':'PIN'} で鍵をかけています。</div>`:
+        `<div class="row"><button class="btn" onclick="lockPasskey()">パスキーで鍵をかける</button><button class="btn" onclick="lockPin()">PIN で鍵をかける</button></div>`+
+        `<div class="muted" style="margin-top:4px">パスキーは顔・指紋で開けます（iPhone は iOS 18 以降の Safari・Android は Chrome）。対応していない端末は PIN を使ってください。</div>`):''));
+}
+async function saveConn(){CONN={pat:cleanPat($('cPat').value),owner:$('cOwn').value.trim(),repo:$('cRepo').value.trim(),branch:$('cBr').value.trim()||'main'};
+  if(!CONN.pat){toast('トークンを入れてください',true);return;}
+  if(lockInfo()){localStorage.removeItem('app2_lock');toast('トークンを変えたので鍵を外しました。かけ直してください');}
+  localStorage.setItem('sigapp_conn',JSON.stringify(CONN));closeOv();loadAll();}
+function forget(){localStorage.removeItem('sigapp_conn');localStorage.removeItem('app2_lock');CONN=null;closeOv();toast('トークンと鍵を消しました');}
+
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+let _rz;window.addEventListener('resize',()=>{clearTimeout(_rz);_rz=setTimeout(()=>{if(D.cfg){renderEquity();renderLbk(D.lbk);}},200);});
+loadAll();
+</script>
+</body>
+</html>
