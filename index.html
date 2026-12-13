@@ -321,6 +321,9 @@ function renderLamps(S){
 function lampInfo(i){const x=LAMPS[i];openModal(`<h2><span class="dot ${x.lv}"></span> ${esc(x.n)}: ${esc(x.v)}</h2><div style="font-size:.9em;line-height:1.6">${esc(x.d||'—')}</div><div class="row" style="margin-top:14px"><span style="flex:1"></span><button class="btn" onclick="closeOv()">閉じる</button></div>`);}
 function alertKey(a){return a.n+'|'+a.v+'|'+a.d;}
 function showAlerts(force){
+  // 土日（日本時間）は市場が開いていないのでポップアップを出さない（もち 2026-12-13・S128）。ランプには出る・月曜に開けば出る
+  const jd=new Date(Date.now()+9*3600e3).getUTCDay();
+  if(!force&&(jd===0||jd===6))return;
   const al=LAMPS.filter(a=>a.alert);
   let seen={};try{seen=JSON.parse(localStorage.getItem('app2_seen')||'{}');}catch(e){}
   const fresh=force?al:al.filter(a=>!seen[alertKey(a)]);
