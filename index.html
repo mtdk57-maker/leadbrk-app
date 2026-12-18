@@ -187,11 +187,12 @@ function strat(){
     mode=cfgGet(c,'pcr_adapt','mode'), v10a=cfgGet(c,'v10','apply')==='true', variant=cfgGet(c,'v10','variant')||'attack',
     ivRule=cfgGet(c,'pcr_adapt','iv_rule')||'v0.7', exec=cfgGet(c,'webull','execution')||'off', c41m=cfgGet(c,'v10','c41');
   const ls=active==='LEADBRK_TQQQ'&&pApply&&mode==='C';
-  const choice=ls?(variant==='defense'?'LEADBRK_TQQQ-D + PCR_ADAPT_LS':'LEADBRK_TQQQ + PCR_ADAPT_LS'):(active||'—');
+  const P={attack:{k:0.67,vt:0.25,name:'LEADBRK_TQQQ-D v1.1'},k080:{k:0.80,vt:0.35,name:'LEADBRK_TQQQ v1.1'},defense:{k:0.5,vt:0.25,name:'LEADBRK_TQQQ-D v1.0'}}[variant]||{k:0.67,vt:0.25,name:'LEADBRK_TQQQ-D v1.1'};   // v1.1（S148）
+  const choice=ls?(variant==='defense'?'LEADBRK_TQQQ-D + PCR_ADAPT_LS':variant==='k080'?'LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS':'LEADBRK_TQQQ + PCR_ADAPT_LS'):(active||'—');
   const c41state=c41m==='true'?'本番':(c41m==='auto'?((D.c41&&D.c41.state)||'一時停止中'):'予行中');
-  const lbName=v10a?(variant==='defense'?'LEADBRK_TQQQ-D v1.0':'LEADBRK_TQQQ v1.0'):'LEADBRK_TQQQ '+((D.lbk&&D.lbk.version)||'');
+  const lbName=v10a?P.name:'LEADBRK_TQQQ '+((D.lbk&&D.lbk.version)||'');
   const name=ls?`${lbName} ＋ PCR_ADAPT ${ivRule}_LS`+(v10a&&c41state!=='本番'?`（C41 は${c41state}）`:''):choice;
-  return {active,ls,choice,variant,v10a,k:variant==='defense'?0.5:0.67,exec,c41state,name};
+  return {active,ls,choice,variant,v10a,k:P.k,vtTarget:P.vt,exec,c41state,name};
 }
 
 // ---- 描画 ----
@@ -205,7 +206,7 @@ function renderHero(S,L,P){
   const Lv=L&&L.L!=null?L.L:(P&&P.leadbrk_L);
   if(Lv==null){$('heroTitle').textContent='判定がまだありません';return;}
   const R=Lv/3, off=!!(S.ls&&P&&P.hold===0), bear=(P&&P.bear&&P.bear.choice)||'SQQQ';
-  const vt=D.v10s&&D.v10s.vt!=null?D.v10s.vt:1;
+  const by=D.v10s&&D.v10s.vt_by_target, vt=by&&by[S.vtTarget.toFixed(2)]!=null?by[S.vtTarget.toFixed(2)]:(S.vtTarget===0.25&&D.v10s&&D.v10s.vt!=null?D.v10s.vt:(S.vtTarget===0.25?1:0.5));   // 攻め v1.1 は VT 35%（S148）
   const tq=off?0:(S.v10a&&S.ls?R*S.k*vt:R), br=off?R:0, cash=Math.max(0,1-tq-br);
   $('heroK').textContent='次の取引日の寄り'+(P&&P.as_of?`（${P.as_of} の米国終値で判定）`:'');
   $('heroTitle').innerHTML=off?`<span style="color:var(--bear)">OFF日</span>　${bear} ${Math.round(br*100)}%`:
@@ -414,10 +415,10 @@ async function doStop(level){
 async function doResume(){if(!confirm('自動発注を再開します。よろしいですか？'))return;closeOv();await dispatch({action:'bot_resume'},'再開',()=>D.bot&&!D.bot.paused);}
 async function doHold(on){if(!confirm(on?'「売らない」にします。よろしいですか？':'「売らない」をやめて再開します。よろしいですか？'))return;closeOv();await dispatch({action:on?'wb_hold':'wb_unhold'},on?'売らない':'売らないをやめる',()=>!!(D.hold&&D.hold.hold)===on);}
 function openOps(){
-  const S=strat(), A='LEADBRK_TQQQ + PCR_ADAPT_LS', Dd='LEADBRK_TQQQ-D + PCR_ADAPT_LS';
+  const S=strat(), A='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS', Dd='LEADBRK_TQQQ + PCR_ADAPT_LS';   // 攻め v1.1・守り -D v1.1（S148）
   const sb=(nm,lab,sub)=>`<button class="btn ${S.choice===nm?'blue':''}" style="flex:1;padding:12px" ${S.choice===nm?'disabled':''} onclick="doStrategy('${nm}')">${lab}<br><small style="font-weight:400">${sub}</small></button>`;
   openModal(`<h2>操作</h2>`+
-    `<div class="k">戦略</div><div class="row">${sb(A,'攻め','v1.0（k 0.67）')}${sb(Dd,'守り','-D v1.0（k 0.5）')}</div>`+
+    `<div class="k">戦略</div><div class="row">${sb(A,'攻め','v1.1（k 0.80・VT 35%）')}${sb(Dd,'守り','-D v1.1（k 0.67・VT 25%）')}</div>`+
     (S.choice!==A&&S.choice!==Dd?`<div class="muted" style="margin-top:4px">いまは「${esc(S.choice)}」。ほかの戦略は今の管理アプリから。</div>`:'')+
     `<div class="muted" style="margin-top:14px">入金: ウィブル証券の米ドルが増えたら bot が自動で見つけ、次の寄りで比率どおりに買います（記録は要りません）。</div>`+
     `<div class="row" style="margin-top:14px"><span style="flex:1"></span>`+
