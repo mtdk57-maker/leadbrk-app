@@ -39,7 +39,7 @@ a{color:#93c5fd}
 .bar{display:flex;height:34px;border-radius:9px;overflow:hidden;margin:10px 0 6px;background:#1e293b}
 .bar div{display:flex;align-items:center;justify-content:center;font-size:.8em;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.8em;cursor:default;background:#0b1428}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.8em;cursor:pointer;background:#0b1428}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
 .dot.ok{background:var(--good)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.info{background:#64748b}
 .lamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -91,6 +91,7 @@ label{font-size:.8em;color:var(--mute)}
     <div class="big" id="heroTitle">—</div>
     <div class="bar" id="heroBar"></div>
     <div class="chips" id="heroChips"></div>
+    <div id="chipInfo" class="muted" style="display:none;white-space:pre-wrap;font-size:.8em;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"></div>
     <div class="orders" id="heroOrders"></div>
   </div>
   <div class="card c4">
@@ -216,23 +217,51 @@ function renderHero(S,L,P){
   // 理由のチップ（色＝そのことが今どちら向きか）
   const ch=[];
   const st=L?(L.stage===0?'平常':L.stage===1?'崩れ 1 段':'崩れ 2 段'):'—';
-  ch.push(chip(L&&L.stage===0?'ok':'warn',`LEADBRK L=${Lv}（${st}）`,'先導株の強さの段。L=3 が全力'));
+  ch.push(chip(L&&L.stage===0?'ok':'warn',`LEADBRK L=${Lv}（${st}）`,TIP.lbk));
   if(S.ls&&P){
     const src={small_only:'小口版',v03_only:'v0.3',both:'v0.3 と小口版'}[P.or_source]||'';
-    ch.push(chip(P.hold===0?'bad':(P.blocked?'warn':'ok'),P.hold===0?`PCR OFF（${src||'票'}）`:(P.blocked?'PCR 休止中':'PCR 保有'),'プット・コールの比から翌日の日中を外すか'));
+    ch.push(chip(P.hold===0?'bad':(P.blocked?'warn':'ok'),P.hold===0?`PCR OFF（${src||'票'}）`:(P.blocked?'PCR 休止中':'PCR 保有'),TIP.pcr));
     const iv=P.iv; if(iv){const unk=iv.usable===false||iv.src==='none'||iv.chg7==null;
-      ch.push(chip(unk?'warn':(iv.skipped?'warn':'info'),unk?'S3 判定できない':(iv.skipped?'S3 で見送り':iv.flag?'S3 点灯':'S3 消灯'),`VXN ${iv.vxn??iv.est??'—'}・7 日 ${pct(iv.chg7)}`));}
-    if(P.bear) ch.push(chip('info',`ベア ${bear}`,'OFF日に持つベア ETF（M0）'));
+      ch.push(chip(unk?'warn':(iv.skipped?'warn':'info'),unk?'S3 判定できない':(iv.skipped?'S3 で見送り':iv.flag?'S3 点灯':'S3 消灯'),`いま: VXN ${iv.vxn??iv.est??'—'}・7 取引日の変化 ${pct(iv.chg7)}\n`+TIP.s3));}
+    if(P.bear) ch.push(chip('info',`ベア ${bear}`,TIP.m0));
   }
-  if(S.v10a&&S.ls){ch.push(chip(vt<1?'warn':'ok',`VT ${vt}`,'NDX の 10 日のボラで比率を下げる係数（1 が上限）'));
-    ch.push(chip(S.c41state==='本番'?'ok':'info',`C41 ${S.c41state}`,(D.c41&&D.c41.why)||''));}
-  if(L&&L.sub&&L.sub.below_ma200) ch.push(chip('warn',`QQQ < MA200（${pct(L.sub.dist_ma200)}）`,'QQQ が 200 日線の下'));
+  if(S.v10a&&S.ls){ch.push(chip(vt<1?'warn':'ok',`VT ${vt}`,TIP.vt(S)));
+    ch.push(chip(S.c41state==='本番'?'ok':'info',`C41 ${S.c41state}`,(D.c41&&D.c41.why?'いま: '+D.c41.why+'\n':'')+TIP.c41));}
+  if(L&&L.sub&&L.sub.below_ma200) ch.push(chip('warn',`QQQ < MA200（${pct(L.sub.dist_ma200)}）`,TIP.ma200));
   $('heroChips').innerHTML=ch.join('');
   const r=D.reh;
   $('heroOrders').innerHTML=r&&r.planned&&r.planned.length?`予定の注文（${esc(r.session)}・予行）: `+
     r.planned.map(o=>`<b>${o.side==='BUY'?'買い':'売り'} ${esc(o.symbol)} ${o.quantity} 株</b>`).join('　'):(r?'予定の注文: なし（比率どおり）':'');
 }
-function chip(lv,txt,title){return `<span class="chip" title="${esc(title)}"><span class="dot ${lv}"></span>${esc(txt)}</span>`;}
+// チップの説明（カーソルを置くと出る・タップでも下に出す。2026-12-18 もち）。
+// 見込み CAGR は研究の段階別の分解（review/ladder・2017-07〜・税引き前・k・VT・C41 を掛ける前）の差。C41 は v1.1 の研究の値。
+const TIP={
+ lbk:'LEADBRK_TQQQ: 先導株（毎月末に売買代金の上位 18 銘柄を選び、各組を 12 か月持つ）の指数の強さで TQQQ の量を決める。\n'+
+  '・REL120 = 先導株の 120 取引日のリターン − QQQ の 120 取引日のリターン\n'+
+  '・退出: REL120 が全履歴の分位 10% 未満が 5 取引日続くと L=1.5、さらに 5 取引日で L=0。退出中は深さで TQQQ を下げる（分位 10% 未満 80%・7.5% 60%・5% 40%・2.5% 20%・1% 0%）\n'+
+  '・復帰: QQQ の終値 > 50・100・200 日線 かつ REL120 ≥ 分位 10% で L=3（全力）\n'+
+  '・MA200 退避: 1 年高値から −30% の日から 252 取引日のうちに QQQ < 200 日線 → 退避\n'+
+  '見込み CAGR: 47.6%（単独・2017-07〜・税引き前・k・VT・C41 の前）',
+ pcr:'PCR_ADAPT v0.7_LS（OFF日）: QQQ オプションのプット・コールの比から、翌取引日の日中を TQQQ から外す。\n'+
+  '・x = ln(プット ÷ コール) を 252 日で z にし、126・252・504 日の窓で「z → 翌日の TQQQ の日中」を回帰。予測 < 0 かつ t < −1.0 の窓が 2 つ以上で OFF\n'+
+  '・v0.3（出来高・満期 0〜1 日の割合が 63 日平均 30% 以上のときだけ有効）と小口版（1 件 10 枚以下の約定の枚数）のどちらかが OFF なら OFF\n'+
+  '・外し終えた後の 2 取引日は新しい OFF を見送る（休止）\n'+
+  '・OFF日は寄りで TQQQ を売ってベアを買い、引け前に戻す\n'+
+  '見込み CAGR の上積み: 現金で外す +19.7pt（47.6→67.3%）・ベアを持つ +25.1pt（→92.4%）・小口版を足す +13.3pt（→105.7%）',
+ s3:'S3（VXN の急低下で OFF を見送る）: 判定日の VXN ≥ 20 かつ 7 取引日の変化 ≤ −12.5% なら OFF を見送る（VXN < 20 は S3 なし）。\n'+
+  'VXN は Cboe → Yahoo → VIX からの推定 → 判定しない の順。\n見込み CAGR の上積み: +23.1pt（131.7→154.8%）',
+ m0:'M0（OFF日に持つベア）: SOXS の期待の伸びが SQQQ を上回れば SOXS、ほかは SQQQ。\n'+
+  '・gap = 3(β̂−1)m − 4.5[(β̂²−1)σQ² + σε²] > 0 → SOXS（β63 = SOXX と QQQ の日中の 63 日 β、m = 過去の OFF日の −QQQ 日中の平均）\n'+
+  '・取れない日は Yahoo の日足 → 前の取引日の選択 → SQQQ\n見込み CAGR の上積み: +26.0pt（105.7→131.7%）',
+ vt:S=>`VT（荒れた日に量を下げる）: NDX の 10 日のボラ σ から min(1, ${Math.round(S.vtTarget*100)}% ÷ σ) を 0.25 刻みで切り下げた係数（1 が上限）。\n`+
+  `TQQQ の比率 = L の比率 × k（${S.k}）× VT。\n攻め v1.1（k 0.80・VT 35%）・守り -D v1.1（k 0.67・VT 25%）`,
+ c41:'C41_SOXL_SWAP: 15:45 ET の QQQ が前日の終値から −0.1668% 以下なら、引けで TQQQ を SOXL に替えて翌日の引けまで持つ。\n'+
+  '・門番: 直近 120 回の C41 の損得の合計 ≤ −0.30 で半分、≤ −0.50 で止める\n・速い一時停止: 直近 3 か月の C41 の合計 ≤ −9%\n'+
+  'C41 込み と なし（2017-07〜）: 攻め v1.1 161.9% と 106.8%・守り -D v1.1 123.9% と 87.5%（一時停止中は なし の値）',
+ ma200:'QQQ が 200 日線の下。MA200 退避の警戒期間（1 年高値から −30% の日から 252 取引日）の中ならここで退避（ボラ 20 日 ≥ 25% か 200 日線の 8% 下なら現金、ほかは TQQQ 50%）'
+};
+function chip(lv,txt,title){return `<span class="chip" title="${esc(title)}" onclick="chipInfo(this)"><span class="dot ${lv}"></span>${esc(txt)}</span>`;}
+function chipInfo(el){const b=$('chipInfo'),t=el.getAttribute('title')||'';b.style.display=(b.style.display==='block'&&b.dataset.t===t)?'none':'block';b.dataset.t=t;b.textContent=t;}
 
 // ---- 口座 ----
 let RANGE=0;
@@ -419,10 +448,25 @@ function openOps(){
   const sb=(nm,lab,sub)=>`<button class="btn ${S.choice===nm?'blue':''}" style="flex:1;padding:12px" ${S.choice===nm?'disabled':''} onclick="doStrategy('${nm}')">${lab}<br><small style="font-weight:400">${sub}</small></button>`;
   openModal(`<h2>操作</h2>`+
     `<div class="k">戦略</div><div class="row">${sb(A,'攻め','v1.1（k 0.80・VT 35%）')}${sb(Dd,'守り','-D v1.1（k 0.67・VT 25%）')}</div>`+
+    opsStats(S)+
     (S.choice!==A&&S.choice!==Dd?`<div class="muted" style="margin-top:4px">いまは「${esc(S.choice)}」。ほかの戦略は今の管理アプリから。</div>`:'')+
     `<div class="muted" style="margin-top:14px">入金: ウィブル証券の米ドルが増えたら bot が自動で見つけ、次の寄りで比率どおりに買います（記録は要りません）。</div>`+
     `<div class="row" style="margin-top:14px"><span style="flex:1"></span>`+
     `<button class="btn red" onclick="openStop()">⛔ 緊急停止</button><button class="btn ghost" onclick="closeOv()">閉じる</button></div>`);
+}
+// 戦略ごとの研究の値（values_for_app_2026-12-18.csv・2026-12-18 もち「過去 5 年の CAGR・DD・20 年の −80% 率・全損率」）。
+// 5 年 = 2021-11-11〜2026-11-10。20 年の率は過去の値動きから作った道筋の推定（全損は上限＝95% の信頼の上側）。
+const OPS_STATS=[
+  {n:'LEADBRK_TQQQ v1.1（攻め）',y5:'215.2%',d5:'−48.3%',y5n:'144.0%',d5n:'−33.4%',p80:'1.91%',ruin:'0.208%'},
+  {n:'LEADBRK_TQQQ-D v1.1（守り）',y5:'167.5%',d5:'−40.0%',y5n:'118.8%',d5n:'−31.1%',p80:'0.18%',ruin:'0.007%'}];
+function opsStats(S){
+  const th='style="text-align:right;padding:3px 6px;font-weight:400"', td='style="text-align:right;padding:3px 6px"';
+  return `<table style="width:100%;margin-top:10px;font-size:.82em;border-collapse:collapse">`+
+    `<tr class="muted"><th style="text-align:left;padding:3px 6px;font-weight:400">戦略</th><th ${th}>5 年 CAGR</th><th ${th}>5 年 最大下落</th><th ${th}>20 年 −80% 率</th><th ${th}>20 年 全損率</th></tr>`+
+    OPS_STATS.map(r=>`<tr><td style="padding:3px 6px">${esc(r.n)}</td><td ${td}>${r.y5}<br><small class="muted">C41 なし ${r.y5n}</small></td>`+
+      `<td ${td}>${r.d5}<br><small class="muted">C41 なし ${r.d5n}</small></td><td ${td}>${r.p80}</td><td ${td}>${r.ruin}</td></tr>`).join('')+
+    `</table><div class="muted" style="font-size:.75em;margin-top:4px">5 年 = 2021-11〜2026-11・税引き前・上の値は C41 込み（いま C41 は${esc(S.c41state||'一時停止中')}）。`+
+    `20 年の率は過去の値動きから作った道筋の推定（全損率は上限）。長い歴史（2000〜02 年型の長い下げを含む）の近似では攻めの全損は 2.8%。</div>`;
 }
 async function doStrategy(name){
   if(!confirm(`戦略を「${name}」に切り替えます。保有は売りません。次の判定から効きます。よろしいですか？`))return;
