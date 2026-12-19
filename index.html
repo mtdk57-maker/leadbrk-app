@@ -39,6 +39,7 @@ a{color:#93c5fd}
 .bar{display:flex;height:34px;border-radius:9px;overflow:hidden;margin:10px 0 6px;background:#1e293b}
 .bar div{display:flex;align-items:center;justify-content:center;font-size:.8em;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ctip{position:absolute;top:6px;display:none;pointer-events:none;background:#0b1428ee;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:.78em;line-height:1.5;white-space:nowrap;z-index:5}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.8em;cursor:pointer;background:#0b1428}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
 .dot.ok{background:var(--good)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.info{background:#64748b}
@@ -108,7 +109,7 @@ label{font-size:.8em;color:var(--mute)}
   <div class="card c12">
     <div class="row"><div class="k" style="margin:0">口座の推移と戦略の理論値</div><span class="sp" style="flex:1"></span>
       <div class="seg" id="rng"><button data-d="30">1か月</button><button data-d="90">3か月</button><button data-d="0" class="on">全部</button></div></div>
-    <div id="chart" style="margin-top:6px"></div>
+    <div id="chart" style="margin-top:6px;position:relative"></div>
   </div>
 
   <div class="card c12">
@@ -273,7 +274,7 @@ function equitySeries(){
   // 時間加重の指数（入出金 flow を除く）。同じ日の点は最後の 1 点
   let idx=1;const pts=[];
   eq.forEach((e,i)=>{if(i>0){const prev=eq[i-1].equity;idx*= (e.equity-(e.flow||0))/prev;}
-    const d=String(e.ts).slice(0,10);if(pts.length&&pts[pts.length-1].d===d)pts.pop();pts.push({d,idx,eq:e.equity});});
+    const d=String(e.ts).slice(0,10);if(pts.length&&pts[pts.length-1].d===d)pts.pop();pts.push({d,idx,eq:e.equity,rec:e});});
   return pts;
 }
 function retSince(pts,d){const base=[...pts].reverse().find(p=>p.d<d);return base?pts[pts.length-1].idx/base.idx-1:pts[pts.length-1].idx/pts[0].idx-1;}
@@ -295,7 +296,18 @@ function renderEquity(){
   const A=pts.filter(p=>p.d>=from), M=model.filter(p=>p.d>=from&&p.d<=last.d);
   const a0=A[0].idx, mb=M.length?M[0].idx:1;
   const sA=A.map(p=>({d:p.d,v:p.idx/a0-1})), sM=M.map(p=>({d:p.d,v:p.idx/mb-1}));
+  // マウスを置く（タップする）とその日の詳しい値（2026-12-19 もち）: 口座の評価額・前の点からの増減（入出金を除く）・
+  // 入出金・保有・理論値のその日の損益（寄り→次の寄り）
+  const prevA=Object.fromEntries(A.map((p,i)=>[p.d,i?A[i-1]:null])), mI=Object.fromEntries((md&&md.dates||[]).map((d,i)=>[d,i]));
+  const info=d=>{const p=A.find(x=>x.d===d), q=prevA[d], r=p&&p.rec||{}, out=[];
+    if(p){out.push(`口座の評価額 ${usd(p.eq)}`);
+      if(q) out.push(`前の点から ${pct(p.idx/q.idx-1)}`+((r.flow||0)?`（入出金 ${usd(r.flow)} を除く）`:''));
+      // 保有の内訳は株の評価額（総額 − 現金）で出す（口座の記録には SOXS などの株数が無い・Codex #353）
+      if(r.cash!=null) out.push(`株 ${usd(p.eq-r.cash)}・現金 ${usd(r.cash)}`);}
+    const i=mI[d]; if(mr&&i!=null&&mr[i]!=null) out.push(`理論値のその日の損益 ${pct(mr[i])}`);
+    return out;};
   $('chart').innerHTML=lineChart([{s:sA,col:'#e5e7eb',w:2.2,lab:'口座'},{s:sM,col:'#60a5fa',w:1.4,dash:'5 4',lab:'理論値'}],$('chart').clientWidth,window.innerWidth<860?200:240);
+  chartHover($('chart'),info);
 }
 function lineChart(series,W,H){
   W=Math.max(280,Math.round(W||600));H=H||230;const pl=44,pr=10,pt=10,pb=22;
@@ -311,7 +323,26 @@ function lineChart(series,W,H){
   [0,Math.floor((dates.length-1)/2),dates.length-1].forEach(i=>g+=`<text x="${X(dates[i])}" y="${H-6}" text-anchor="middle">${dates[i].slice(5)}</text>`);
   series.forEach(x=>{if(!x.s.length)return;g+=`<polyline fill="none" stroke="${x.col}" stroke-width="${x.w}" ${x.dash?`stroke-dasharray="${x.dash}"`:''} points="${x.s.map(p=>X(p.d)+','+Y(p.v)).join(' ')}"/>`;
     const e=x.s[x.s.length-1];g+=`<text x="${X(e.d)-4}" y="${Y(e.v)-6}" text-anchor="end" style="fill:${x.col}">${x.lab} ${pct(e.v)}</text>`;});
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${g}</svg>`;
+  g+=`<line class="xh" y1="${pt}" y2="${H-pb}" stroke="#94a3b8" style="display:none"/>`;
+  LC={dates,W,pl,pr,X,series};
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;touch-action:pan-y">${g}</svg><div class="ctip"></div>`;
+}
+let LC=null;
+function chartHover(el,info){
+  const sv=el.querySelector('svg'),tip=el.querySelector('.ctip'),c=LC;if(!sv||!c)return;
+  const xh=sv.querySelector('.xh'), n=c.dates.length;
+  const show=cx=>{const r=sv.getBoundingClientRect(), mx=(cx-r.left)*c.W/r.width;
+    const i=Math.max(0,Math.min(n-1,Math.round((mx-c.pl)/(c.W-c.pl-c.pr)*(n-1)))), d=c.dates[i];
+    xh.setAttribute('x1',c.X(d));xh.setAttribute('x2',c.X(d));xh.style.display='';
+    const v=c.series.map(x=>{const p=x.s.find(q=>q.d===d);return p?`<span style="color:${x.col}">━</span> ${x.lab} ${pct(p.v)}`:'';}).filter(Boolean);
+    tip.innerHTML=`<b>${d}</b><br>`+[...v,...(info?info(d):[])].join('<br>');
+    tip.style.display='block';
+    const left=(c.X(d)*r.width/c.W)+12, w=tip.offsetWidth||200;
+    tip.style.left=Math.max(0,Math.min(left,r.width-w-4))+'px';};
+  sv.addEventListener('mousemove',e=>show(e.clientX));
+  sv.addEventListener('touchstart',e=>show(e.touches[0].clientX),{passive:true});
+  sv.addEventListener('touchmove',e=>show(e.touches[0].clientX),{passive:true});
+  sv.addEventListener('mouseleave',()=>{xh.style.display='none';tip.style.display='none';});
 }
 
 // ---- 状態のランプ（と注意のポップアップの元） ----
@@ -381,9 +412,9 @@ function renderLbk(L){
 function renderPcr(P){
   if(!P){$('pcr').innerHTML='<div class="muted">まだありません</div>';return;}
   const row=(lab,w)=>`<tr><td>${lab}</td>`+[126,252,504].map(n=>{const x=(P.windows||[]).find(v=>v.n===n);const o=w==='s'?(x&&x.small):x;
-    return `<td style="text-align:center">${o?(o.out?'<span class="dot bad"></span>':'<span class="dot ok"></span>'):'—'}</td>`;}).join('')+'</tr>';
+    return `<td style="text-align:center">${o?(o.out?'<b style="color:var(--bad)">✕ OFF</b>':'<span style="color:var(--good)">✓ 保有</span>'):'—'}</td>`;}).join('')+'</tr>';
   $('pcr').innerHTML=`<div class="mid" style="color:${P.hold===0?'var(--bad)':'var(--good)'}">${P.hold===0?'翌日は OFF日':(P.blocked?'休止中（保有）':(P.iv&&P.iv.skipped?'S3 で見送り（保有）':'保有'))}</div>`+
-    `<table style="width:100%;margin-top:8px;font-size:.85em;border-collapse:collapse"><tr class="muted"><td>票（赤＝OFF）</td><td style="text-align:center">126 日</td><td style="text-align:center">252 日</td><td style="text-align:center">504 日</td></tr>`+
+    `<table style="width:100%;margin-top:8px;font-size:.85em;border-collapse:collapse"><tr class="muted"><td>票（✕ OFF＝OFF の票）</td><td style="text-align:center">126 日</td><td style="text-align:center">252 日</td><td style="text-align:center">504 日</td></tr>`+
     row(P.hold_v03===1&&(P.out_votes||0)>=2&&P.hold===0?'v0.3（休止中）':'v0.3')+row('小口','s')+`</table>`+
     `<div class="muted" style="margin-top:6px">${P.blocked?`OFF明けの休止（残り ${P.cooldown_left} 日）。`:''}v0.3・小口のどちらかで 2 票以上なら OFF（v0.3 は休止中は数えない）。</div>`;
 }
