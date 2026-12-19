@@ -254,11 +254,11 @@ const TIP={
   'VXN は Cboe → Yahoo → VIX からの推定 → 判定しない の順。\n過去の寄与（2017-07〜2026-11、税引き前）: +23.1pt（131.7→154.8%）'+'\n'+LADDER_NOTE,
  m0:'M0（OFF日に持つベア）: SOXS の期待の伸びが SQQQ を上回れば SOXS、ほかは SQQQ。\n'+
   '・gap = 3(β̂−1)m − 4.5[(β̂²−1)σQ² + σε²] > 0 → SOXS（β63 = SOXX と QQQ の日中の 63 日 β、m = 過去の OFF日の −QQQ 日中の平均）\n'+
-  '・取れない日は Yahoo の日足 → 前の取引日の選択 → SQQQ\n過去の寄与（2017-07〜2026-11、税引き前）: +26.0pt（105.7→131.7%）'+'\n'+LADDER_NOTE,
+  '・取れない日は Yahoo の日足 → 前の取引日の選択 → SQQQ\n・一時停止: 直近 4 か月の M0 の合計 ≤ −7% の間は SQQQ（0 以上で自動で M0 に戻す）・本停止: 24 か月 ≤ −33.7%（攻め）／−33.6%（守り）\n過去の寄与（2017-07〜2026-11、税引き前）: +26.0pt（105.7→131.7%）'+'\n'+LADDER_NOTE,
  vt:S=>`VT（荒れた日に量を下げる）: NDX の 10 日のボラ σ から min(1, ${Math.round(S.vtTarget*100)}% ÷ σ) を 0.25 刻みで切り下げた係数（1 が上限）。\n`+
   `TQQQ の比率 = L の比率 × k（${S.k}）× VT。\n攻め v1.1（k 0.80・VT 35%）・守り -D v1.1（k 0.67・VT 25%）`,
  c41:'C41_SOXL_SWAP: 15:45 ET の QQQ が前日の終値から −0.1668% 以下なら、引けで TQQQ を SOXL に替えて翌日の引けまで持つ。\n'+
-  '・門番: 直近 120 回の C41 の損得の合計 ≤ −0.30 で半分、≤ −0.50 で止める\n・速い一時停止: 直近 3 か月の C41 の合計 ≤ −9%\n'+
+  '・門番（本停止）: 直近 120 回の C41 の損得の合計 ≤ −0.30 で半分、≤ −0.50 で止める\n・一時停止: 直近 3 か月の C41 の合計 ≤ −11%（攻め v1.1）／−9%（守り -D v1.1）・0 以上で自動で再開\n'+
   '過去の CAGR（2017-07〜2026-11、毎年の税を引いた後・研究の v1.1 の値）C41 込み と なし: 攻め v1.1 161.9% と 106.8%・守り -D v1.1 123.9% と 87.5%（一時停止中は なし の値）',
  ma200:'QQQ が 200 日線の下。MA200 退避の警戒期間（1 年高値から −30% の日から 252 取引日）の中ならここで退避（ボラ 20 日 ≥ 25% か 200 日線の 8% 下なら現金、ほかは TQQQ 50%）'
 };
@@ -368,12 +368,12 @@ function renderLamps(S){
   const P=D.pcr;
   if(P&&(P.fetch_ok===false||P.fetch_ok==='False')) L.push({n:'PCR の取得',lv:'bad',v:'失敗',d:'取得に失敗したので OFF にしません。'+(P.note||''),alert:true});
   // C41
-  if(S.v10a) L.push({n:'C41（SOXL 入れ替え）',lv:S.c41state==='停止'?'bad':(S.c41state==='本番'?'ok':'info'),v:S.c41state,d:(D.c41&&D.c41.why)||'',alert:S.c41state==='停止'});
+  if(S.v10a) L.push({n:'C41（SOXL 入れ替え）',lv:(S.c41state==='本停止'||S.c41state==='停止')?'bad':(S.c41state==='本番'?'ok':'info'),v:S.c41state,d:(D.c41&&D.c41.why)||'',alert:(S.c41state==='本停止'||S.c41state==='停止')});
   // 要素の停止の影
-  const rules=(D.comp&&D.comp.rules)||{}, nm={m0_fast:'M0 の速い一時停止',off_fast:'OFF の速い一時停止',off_slow:'OFF の本停止',m0_slow:'M0 の本停止',c41_fast:'C41 の速い一時停止'};
+  const rules=(D.comp&&D.comp.rules)||{}, nm={m0_fast:'M0 の一時停止',m0_slow:'M0 の本停止',off_fast:'OFF の一時停止',off_slow:'OFF の本停止',c41_fast:'C41 の一時停止'};
   const on=Object.keys(nm).filter(k=>rules[k]&&rules[k].on&&k!=='c41_fast');
-  L.push({n:'要素の停止（影）',lv:on.length?'warn':'ok',v:on.length?on.map(k=>nm[k]).join('・'):'なし',
-    d:Object.keys(nm).filter(k=>rules[k]).map(k=>`${nm[k]}: ${rules[k].on?'入っている':'なし'}（${pct(rules[k].sum)}）`).join(' ／ ')+'。記録と知らせだけで発注には効きません（C41 を除く）。',alert:on.length>0});
+  L.push({n:'要素の一時停止・本停止',lv:on.length?'warn':'ok',v:on.length?on.map(k=>nm[k]).join('・'):'なし',
+    d:Object.keys(nm).filter(k=>rules[k]).map(k=>`${nm[k]}: ${rules[k].on?'入っている':'なし'}（${pct(rules[k].sum)}）`).join(' ／ ')+'。M0 は止める間 OFF日のベアを SQQQ に（発注に効く）。C41 は上の C41 の欄。OFF は記録と知らせだけ（影）。',alert:on.length>0});
   // Actions
   const u=D.usage;
   if(u) L.push({n:'Actions の使用量',lv:u.level==='over'?'warn':'info',v:`${(u.forecast&&u.forecast.used)||'—'} / ${u.quota} 分`,d:`見込み ${(u.forecast&&u.forecast.projected)||'—'} 分（超過の課金は気にしない・S100）。`});
