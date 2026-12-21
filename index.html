@@ -122,7 +122,7 @@ label{font-size:.8em;color:var(--mute)}
     <div id="lbk"></div>
   </div>
   <div class="card c6">
-    <div class="k">PCR_ADAPT（翌日の OFF の判定）</div>
+    <div class="k">PCR_ADAPT（OFF の判定）</div>
     <div id="pcr"></div>
   </div>
 </div>
@@ -413,7 +413,12 @@ function renderPcr(P){
   if(!P){$('pcr').innerHTML='<div class="muted">まだありません</div>';return;}
   const row=(lab,w)=>`<tr><td>${lab}</td>`+[126,252,504].map(n=>{const x=(P.windows||[]).find(v=>v.n===n);const o=w==='s'?(x&&x.small):x;
     return `<td style="text-align:center">${o?(o.out?'<b style="color:var(--bad)">✕ OFF</b>':'<span style="color:var(--good)">✓ 保有</span>'):'—'}</td>`;}).join('')+'</tr>';
-  $('pcr').innerHTML=`<div class="mid" style="color:${P.hold===0?'var(--bad)':'var(--good)'}">${P.hold===0?'翌日は OFF日':(P.blocked?'休止中（保有）':(P.iv&&P.iv.skipped?'S3 で見送り（保有）':'保有'))}</div>`+
+  // 翌日ではなく日付で（もち 2026-12-22）: 執行日＝判定日の次の取引日（M0 の記録・無ければ LS の予定）
+  const md=d=>{if(!d)return '';const t=new Date(d+'T12:00:00Z');return `${t.getUTCMonth()+1}/${t.getUTCDate()}（${'日月火水木金土'[t.getUTCDay()]}）`;};
+  const ex=(P.bear&&P.bear.exec_date)||(P.ls&&P.ls.next&&P.ls.next.date)||'';
+  const day=ex?md(ex)+' は ':'次の取引日は ';
+  $('pcr').innerHTML=`<div class="mid" style="color:${P.hold===0?'var(--bad)':'var(--good)'}">${day}${P.hold===0?'OFF日':(P.blocked?'休止中（保有）':(P.iv&&P.iv.skipped?'S3 で見送り（保有）':'保有'))}</div>`+
+    `<div class="muted" style="font-size:.85em">${P.as_of?md(P.as_of)+' の終値で判定':''}</div>`+
     `<table style="width:100%;margin-top:8px;font-size:.85em;border-collapse:collapse"><tr class="muted"><td>票（✕ OFF＝OFF の票）</td><td style="text-align:center">126 日</td><td style="text-align:center">252 日</td><td style="text-align:center">504 日</td></tr>`+
     row(P.hold_v03===1&&(P.out_votes||0)>=2&&P.hold===0?'v0.3（休止中）':'v0.3')+row('小口','s')+`</table>`+
     `<div class="muted" style="margin-top:6px">${P.blocked?`OFF明けの休止（残り ${P.cooldown_left} 日）。`:''}v0.3・小口のどちらかで 2 票以上なら OFF（v0.3 は休止中は数えない）。</div>`;
