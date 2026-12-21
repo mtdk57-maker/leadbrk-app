@@ -210,7 +210,12 @@ function renderHero(S,L,P){
   const R=Lv/3, off=!!(S.ls&&P&&P.hold===0), bear=(P&&P.bear&&P.bear.choice)||'SQQQ';
   const by=D.v10s&&D.v10s.vt_by_target, vt=by&&by[S.vtTarget.toFixed(2)]!=null?by[S.vtTarget.toFixed(2)]:(S.vtTarget===0.25&&D.v10s&&D.v10s.vt!=null?D.v10s.vt:(S.vtTarget===0.25?1:0.5));   // 攻め v1.1 は VT 35%（S148）
   const tq=off?0:(S.v10a&&S.ls?R*S.k*vt:R), br=off?R:0, cash=Math.max(0,1-tq-br);
-  $('heroK').textContent='次の取引日の寄り'+(P&&P.as_of?`（${P.as_of} の米国終値で判定）`:'');
+  // VT は ^NDX で朝早く次の日に進む。LEADBRK・PCR の判定がまだ前の日なら両方の日付を出す（もち 2026-12-22: 12/18 の判定なのに VT は 12/21 で 50.3% と出ていた）
+  const vtAs=S.v10a&&S.ls&&D.v10s&&D.v10s.vt_as_of;
+  const dts=[['LEADBRK',L&&L.as_of],['PCR',P&&P.as_of],['VT',vtAs]].filter(x=>x[1]);   // 入力ごとの判定日（Codex #358: PCR が失敗して古いまま残る日も分ける）
+  const uniq=[...new Set(dts.map(x=>x[1]))].sort(), newest=uniq[uniq.length-1];
+  $('heroK').textContent='次の取引日の寄り'+(!uniq.length?'':uniq.length===1?`（${uniq[0]} の米国終値で判定）`:
+    '（'+uniq.map(d=>dts.filter(x=>x[1]===d).map(x=>x[0]).join('・')+' は '+d).join('・')+` の米国終値・${newest} の判定待ち）`);
   $('heroTitle').innerHTML=off?`<span style="color:var(--bear)">OFF日</span>　${bear} ${Math.round(br*100)}%`:
     `TQQQ ${Math.round(tq*1000)/10}%`+(cash>0.005?` <span class="muted" style="font-size:.5em">残りは現金</span>`:'');
   const seg=(w,col,lab)=>w>0.004?`<div style="width:${w*100}%;background:${col}">${w>0.08?lab+' '+Math.round(w*100)+'%':''}</div>`:'';
