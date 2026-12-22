@@ -190,12 +190,12 @@ function strat(){
     mode=cfgGet(c,'pcr_adapt','mode'), v10a=cfgGet(c,'v10','apply')==='true', variant=cfgGet(c,'v10','variant')||'attack',
     ivRule=cfgGet(c,'pcr_adapt','iv_rule')||'v0.7', exec=cfgGet(c,'webull','execution')||'off', c41m=cfgGet(c,'v10','c41');
   const ls=active==='LEADBRK_TQQQ'&&pApply&&mode==='C';
-  const P={attack:{k:0.67,vt:0.25,name:'LEADBRK_TQQQ-D v1.1'},k080:{k:0.80,vt:0.35,name:'LEADBRK_TQQQ v1.1'},defense:{k:0.5,vt:0.25,name:'LEADBRK_TQQQ-D v1.0'}}[variant]||{k:0.67,vt:0.25,name:'LEADBRK_TQQQ-D v1.1'};   // v1.1（S148）
-  const choice=ls?(variant==='defense'?'LEADBRK_TQQQ-D + PCR_ADAPT_LS':variant==='k080'?'LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS':'LEADBRK_TQQQ + PCR_ADAPT_LS'):(active||'—');
+  const P={attack:{k:0.67,vt:0.25,name:'LEADBRK_TQQQ-D v1.1'},k080:{k:0.80,vt:0.35,name:'LEADBRK_TQQQ v1.1'},k080r:{k:0.80,vt:0.35,name:'LEADBRK_TQQQ v1.2',half:true},defense:{k:0.5,vt:0.25,name:'LEADBRK_TQQQ-D v1.0'}}[variant]||{k:0.67,vt:0.25,name:'LEADBRK_TQQQ-D v1.1'};   // v1.1（S148）
+  const choice=ls?(variant==='defense'?'LEADBRK_TQQQ-D + PCR_ADAPT_LS':variant==='k080'?'LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS':variant==='k080r'?'LEADBRK_TQQQ v1.2 + PCR_ADAPT_LS':'LEADBRK_TQQQ + PCR_ADAPT_LS'):(active||'—');
   const c41state=c41m==='true'?'本番':(c41m==='auto'?((D.c41&&D.c41.state)||'一時停止中'):'予行中');
   const lbName=v10a?P.name:'LEADBRK_TQQQ '+((D.lbk&&D.lbk.version)||'');
   const name=ls?`${lbName} ＋ PCR_ADAPT ${ivRule}_LS`+(v10a&&c41state!=='本番'?`（C41 は${c41state}）`:''):choice;
-  return {active,ls,choice,variant,v10a,k:P.k,vtTarget:P.vt,exec,c41state,name};
+  return {active,ls,choice,variant,v10a,k:P.k,vtTarget:P.vt,vtHalf:!!P.half,exec,c41state,name};
 }
 
 // ---- 描画 ----
@@ -209,7 +209,7 @@ function renderHero(S,L,P){
   const Lv=L&&L.L!=null?L.L:(P&&P.leadbrk_L);
   if(Lv==null){$('heroTitle').textContent='判定がまだありません';return;}
   const R=Lv/3, off=!!(S.ls&&P&&P.hold===0), bear=(P&&P.bear&&P.bear.choice)||'SQQQ';
-  const by=D.v10s&&D.v10s.vt_by_target, vt=by&&by[S.vtTarget.toFixed(2)]!=null?by[S.vtTarget.toFixed(2)]:(S.vtTarget===0.25&&D.v10s&&D.v10s.vt!=null?D.v10s.vt:(S.vtTarget===0.25?1:0.5));   // 攻め v1.1 は VT 35%（S148）
+  const vk=S.vtTarget.toFixed(2)+(S.vtHalf?'r':''), by=D.v10s&&D.v10s.vt_by_target, vt=by&&by[vk]!=null?by[vk]:(S.vtTarget===0.25&&!S.vtHalf&&D.v10s&&D.v10s.vt!=null?D.v10s.vt:(S.vtTarget===0.25?1:0.5));   // 攻め v1.1 は VT 35%（S148）
   const tq=off?0:(S.v10a&&S.ls?R*S.k*vt:R), br=off?R:0, cash=Math.max(0,1-tq-br);
   // VT は ^NDX で朝早く次の日に進む。LEADBRK・PCR の判定がまだ前の日なら両方の日付を出す（もち 2026-12-22: 12/18 の判定なのに VT は 12/21 で 50.3% と出ていた）
   const vtAs=S.v10a&&S.ls&&D.v10s&&D.v10s.vt_as_of;
@@ -276,7 +276,7 @@ const TIP={
  m0:'M0（OFF日に持つベア）: SOXS の期待の伸びが SQQQ を上回れば SOXS、ほかは SQQQ。\n'+
   '・gap = 3(β̂−1)m − 4.5[(β̂²−1)σQ² + σε²] > 0 → SOXS（β63 = SOXX と QQQ の日中の 63 日 β、m = 過去の OFF日の −QQQ 日中の平均）\n'+
   '・取れない日は Yahoo の日足 → 前の取引日の選択 → SQQQ\n・一時停止: 直近 4 か月の M0 の合計 ≤ −7% の間は SQQQ（0 以上で自動で M0 に戻す）・本停止: 24 か月 ≤ −33.7%（攻め）／−33.6%（守り）\n過去の寄与（2017-07〜2026-11、税引き前）: +26.0pt（105.7→131.7%）'+'\n'+LADDER_NOTE,
- vt:S=>`VT（荒れた日に量を下げる）: NDX の 10 日のボラ σ から min(1, ${Math.round(S.vtTarget*100)}% ÷ σ) を 0.25 刻みで切り下げた係数（1 が上限）。\n`+
+ vt:S=>`VT（荒れた日に量を下げる）: NDX の 10 日のボラ σ から min(1, ${Math.round(S.vtTarget*100)}% ÷ σ) を 0.25 刻みで${S.vtHalf?'四捨五入した':'切り下げた'}係数（1 が上限）。\n`+
   `TQQQ の比率 = L の比率 × k（${S.k}）× VT。\n攻め v1.1（k 0.80・VT 35%）・守り -D v1.1（k 0.67・VT 25%）`,
  c41:'C41_SOXL_SWAP: 15:45 ET の QQQ が前日の終値から −0.1668% 以下なら、引けで TQQQ を SOXL に替えて翌日の引けまで持つ。\n'+
   '・門番（本停止）: 直近 120 回の C41 の損得の合計 ≤ −0.30 で半分、≤ −0.50 で止める\n・一時停止: 直近 3 か月の C41 の合計 ≤ −11%（攻め v1.1）／−9%（守り -D v1.1）・0 以上で自動で再開\n'+
@@ -503,15 +503,15 @@ async function doResume(){if(!confirm('自動発注を再開します。よろ�
 async function doHold(on){if(!confirm(on?'「売らない」にします。よろしいですか？':'「売らない」をやめて再開します。よろしいですか？'))return;closeOv();await dispatch({action:on?'wb_hold':'wb_unhold'},on?'売らない':'売らないをやめる',()=>!!(D.hold&&D.hold.hold)===on);}
 // 選択の値 → 正式名（研究 REQUEST_to_bot_2026-12-21_admin_label_official_name・core/strategy.display_name と同じ）
 function offName(c){const iv=(cfgGet(D.cfg,'pcr_adapt','iv_rule')||'v0.7')+'_LS';
-  return c==='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS'?'LEADBRK_TQQQ v1.1 + PCR_ADAPT '+iv:c==='LEADBRK_TQQQ + PCR_ADAPT_LS'?'LEADBRK_TQQQ-D v1.1 + PCR_ADAPT '+iv:
+  return c==='LEADBRK_TQQQ v1.2 + PCR_ADAPT_LS'?'LEADBRK_TQQQ v1.2 + PCR_ADAPT '+iv:c==='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS'?'LEADBRK_TQQQ v1.1 + PCR_ADAPT '+iv:c==='LEADBRK_TQQQ + PCR_ADAPT_LS'?'LEADBRK_TQQQ-D v1.1 + PCR_ADAPT '+iv:
     c==='LEADBRK_TQQQ-D + PCR_ADAPT_LS'?'LEADBRK_TQQQ-D v1.0 + PCR_ADAPT '+iv:(c||'—');}
 function openOps(){
-  const S=strat(), A='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS', Dd='LEADBRK_TQQQ + PCR_ADAPT_LS';   // 攻め v1.1・守り -D v1.1（S148）
+  const S=strat(), A12='LEADBRK_TQQQ v1.2 + PCR_ADAPT_LS', A='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS', Dd='LEADBRK_TQQQ + PCR_ADAPT_LS';   // 攻め v1.2（S154）   // 攻め v1.1・守り -D v1.1（S148）
   const sb=(nm,lab,sub)=>`<button class="btn ${S.choice===nm?'blue':''}" style="flex:1;padding:12px" ${S.choice===nm?'disabled':''} onclick="doStrategy('${nm}')">${lab}<br><small style="font-weight:400">${sub}</small></button>`;
   openModal(`<h2>操作</h2>`+
-    `<div class="k">戦略</div><div class="row">${sb(A,esc(offName(A)),'攻め・k 0.80・VT 35%')}${sb(Dd,esc(offName(Dd)),'守り・k 0.67・VT 25%')}</div>`+
+    `<div class="k">戦略</div><div class="row">${sb(A12,esc(offName(A12)),'攻め・k 0.80・VT 35%・四捨五入')}${sb(A,esc(offName(A)),'攻め・k 0.80・VT 35%')}${sb(Dd,esc(offName(Dd)),'守り・k 0.67・VT 25%')}</div>`+
     opsStats(S)+
-    (S.choice!==A&&S.choice!==Dd?`<div class="muted" style="margin-top:4px">いまは「${esc(offName(S.choice))}」。ほかの戦略は今の管理アプリから。</div>`:'')+
+    (S.choice!==A&&S.choice!==Dd&&S.choice!==A12?`<div class="muted" style="margin-top:4px">いまは「${esc(offName(S.choice))}」。ほかの戦略は今の管理アプリから。</div>`:'')+
     `<div class="muted" style="margin-top:14px">入金: ウィブル証券の米ドルが増えたら bot が自動で見つけ、次の寄りで比率どおりに買います（記録は要りません）。</div>`+
     `<div class="row" style="margin-top:14px"><span style="flex:1"></span>`+
     `<button class="btn red" onclick="openStop()">⛔ 緊急停止</button><button class="btn ghost" onclick="closeOv()">閉じる</button></div>`);
@@ -519,6 +519,7 @@ function openOps(){
 // 戦略ごとの研究の値（values_for_app_2026-12-18.csv・2026-12-18 もち「過去 5 年の CAGR・DD・20 年の −80% 率・全損率」）。
 // 5 年 = 2021-11-11〜2026-11-10。20 年の率は過去の値動きから作った道筋の推定（全損は上限＝95% の信頼の上側）。
 const OPS_STATS=[
+  {n:'LEADBRK_TQQQ v1.2（攻め）',y5:'236.8%',d5:'−50.2%',y5n:'155.8%',d5n:'−35.1%',p80:'1.71%',ruin:'0.20%'},   // 研究 v12 stage2 §3（20 年は例外の前の形・C99）
   {n:'LEADBRK_TQQQ v1.1（攻め）',y5:'215.2%',d5:'−48.3%',y5n:'144.0%',d5n:'−33.4%',p80:'1.91%',ruin:'0.208%'},
   {n:'LEADBRK_TQQQ-D v1.1（守り）',y5:'167.5%',d5:'−40.0%',y5n:'118.8%',d5n:'−31.1%',p80:'0.18%',ruin:'0.007%'}];
 function opsStats(S){
@@ -531,7 +532,7 @@ function opsStats(S){
     `20 年の率は過去の値動きから作った道筋の推定（全損率は上限）。長い歴史（2000〜02 年型の長い下げを含む）の近似では攻めの全損は 2.8%。</div>`;
 }
 async function doStrategy(name){
-  if(!confirm(`戦略を「${offName(name)}」（${name==='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS'?'攻め':name==='LEADBRK_TQQQ + PCR_ADAPT_LS'?'守り':''}）に切り替えます。保有は売りません。次の判定から効きます。よろしいですか？`))return;
+  if(!confirm(`戦略を「${offName(name)}」（${name==='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS'||name==='LEADBRK_TQQQ v1.2 + PCR_ADAPT_LS'?'攻め':name==='LEADBRK_TQQQ + PCR_ADAPT_LS'?'守り':''}）に切り替えます。保有は売りません。次の判定から効きます。よろしいですか？`))return;
   closeOv();await dispatch({action:'strategy_set',strategy:name},'戦略の切り替え',()=>strat().choice===name);
 }
 // ---- 接続と鍵（トークンをパスキーか PIN で暗号化して保存・2026-12-11 もち・S124） ----
