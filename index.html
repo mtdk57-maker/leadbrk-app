@@ -506,12 +506,12 @@ function offName(c){const iv=(cfgGet(D.cfg,'pcr_adapt','iv_rule')||'v0.7')+'_LS'
   return c==='LEADBRK_TQQQ v1.2 + PCR_ADAPT_LS'?'LEADBRK_TQQQ v1.2 + PCR_ADAPT '+iv:c==='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS'?'LEADBRK_TQQQ v1.1 + PCR_ADAPT '+iv:c==='LEADBRK_TQQQ + PCR_ADAPT_LS'?'LEADBRK_TQQQ-D v1.1 + PCR_ADAPT '+iv:
     c==='LEADBRK_TQQQ-D + PCR_ADAPT_LS'?'LEADBRK_TQQQ-D v1.0 + PCR_ADAPT '+iv:(c||'—');}
 function openOps(){
-  const S=strat(), A12='LEADBRK_TQQQ v1.2 + PCR_ADAPT_LS', A='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS', Dd='LEADBRK_TQQQ + PCR_ADAPT_LS';   // 攻め v1.2（S154）   // 攻め v1.1・守り -D v1.1（S148）
+  const S=strat(), A='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS', Dd='LEADBRK_TQQQ + PCR_ADAPT_LS';   // 攻め v1.2（S154）   // 攻め v1.1・守り -D v1.1（S148）
   const sb=(nm,lab,sub)=>`<button class="btn ${S.choice===nm?'blue':''}" style="flex:1;padding:12px" ${S.choice===nm?'disabled':''} onclick="doStrategy('${nm}')">${lab}<br><small style="font-weight:400">${sub}</small></button>`;
   openModal(`<h2>操作</h2>`+
-    `<div class="k">戦略</div><div class="row">${sb(A12,esc(offName(A12)),'攻め・k 0.80・VT 35%・四捨五入')}${sb(A,esc(offName(A)),'攻め・k 0.80・VT 35%')}${sb(Dd,esc(offName(Dd)),'守り・k 0.67・VT 25%')}</div>`+
+    `<div class="k">戦略</div><div class="row">${sb(A,esc(offName(A)),'攻め・k 0.80・VT 35%')}${sb(Dd,esc(offName(Dd)),'守り・k 0.67・VT 25%')}</div>`+
     opsStats(S)+
-    (S.choice!==A&&S.choice!==Dd&&S.choice!==A12?`<div class="muted" style="margin-top:4px">いまは「${esc(offName(S.choice))}」。ほかの戦略は今の管理アプリから。</div>`:'')+
+    (S.choice!==A&&S.choice!==Dd?`<div class="muted" style="margin-top:4px">いまは「${esc(offName(S.choice))}」。ほかの戦略は今の管理アプリから。</div>`:'')+
     `<div class="muted" style="margin-top:14px">入金: ウィブル証券の米ドルが増えたら bot が自動で見つけ、次の寄りで比率どおりに買います（記録は要りません）。</div>`+
     `<div class="row" style="margin-top:14px"><span style="flex:1"></span>`+
     `<button class="btn red" onclick="openStop()">⛔ 緊急停止</button><button class="btn ghost" onclick="closeOv()">閉じる</button></div>`);
@@ -519,7 +519,6 @@ function openOps(){
 // 戦略ごとの研究の値（values_for_app_2026-12-18.csv・2026-12-18 もち「過去 5 年の CAGR・DD・20 年の −80% 率・全損率」）。
 // 5 年 = 2021-11-11〜2026-11-10。20 年の率は過去の値動きから作った道筋の推定（全損は上限＝95% の信頼の上側）。
 const OPS_STATS=[
-  {n:'LEADBRK_TQQQ v1.2（攻め）',y5:'236.8%',d5:'−50.2%',y5n:'155.8%',d5n:'−35.1%',p80:'1.71%',ruin:'0.20%'},   // 研究 v12 stage2 §3（20 年は例外の前の形・C99）
   {n:'LEADBRK_TQQQ v1.1（攻め）',y5:'215.2%',d5:'−48.3%',y5n:'144.0%',d5n:'−33.4%',p80:'1.91%',ruin:'0.208%'},
   {n:'LEADBRK_TQQQ-D v1.1（守り）',y5:'167.5%',d5:'−40.0%',y5n:'118.8%',d5n:'−31.1%',p80:'0.18%',ruin:'0.007%'}];
 function opsStats(S){
