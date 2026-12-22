@@ -501,13 +501,17 @@ async function doStop(level){
 }
 async function doResume(){if(!confirm('自動発注を再開します。よろしいですか？'))return;closeOv();await dispatch({action:'bot_resume'},'再開',()=>D.bot&&!D.bot.paused);}
 async function doHold(on){if(!confirm(on?'「売らない」にします。よろしいですか？':'「売らない」をやめて再開します。よろしいですか？'))return;closeOv();await dispatch({action:on?'wb_hold':'wb_unhold'},on?'売らない':'売らないをやめる',()=>!!(D.hold&&D.hold.hold)===on);}
+// 選択の値 → 正式名（研究 REQUEST_to_bot_2026-12-21_admin_label_official_name・core/strategy.display_name と同じ）
+function offName(c){const iv=(cfgGet(D.cfg,'pcr_adapt','iv_rule')||'v0.7')+'_LS';
+  return c==='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS'?'LEADBRK_TQQQ v1.1 + PCR_ADAPT '+iv:c==='LEADBRK_TQQQ + PCR_ADAPT_LS'?'LEADBRK_TQQQ-D v1.1 + PCR_ADAPT '+iv:
+    c==='LEADBRK_TQQQ-D + PCR_ADAPT_LS'?'LEADBRK_TQQQ-D v1.0 + PCR_ADAPT '+iv:(c||'—');}
 function openOps(){
   const S=strat(), A='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS', Dd='LEADBRK_TQQQ + PCR_ADAPT_LS';   // 攻め v1.1・守り -D v1.1（S148）
   const sb=(nm,lab,sub)=>`<button class="btn ${S.choice===nm?'blue':''}" style="flex:1;padding:12px" ${S.choice===nm?'disabled':''} onclick="doStrategy('${nm}')">${lab}<br><small style="font-weight:400">${sub}</small></button>`;
   openModal(`<h2>操作</h2>`+
-    `<div class="k">戦略</div><div class="row">${sb(A,'攻め','v1.1（k 0.80・VT 35%）')}${sb(Dd,'守り','-D v1.1（k 0.67・VT 25%）')}</div>`+
+    `<div class="k">戦略</div><div class="row">${sb(A,esc(offName(A)),'攻め・k 0.80・VT 35%')}${sb(Dd,esc(offName(Dd)),'守り・k 0.67・VT 25%')}</div>`+
     opsStats(S)+
-    (S.choice!==A&&S.choice!==Dd?`<div class="muted" style="margin-top:4px">いまは「${esc(S.choice)}」。ほかの戦略は今の管理アプリから。</div>`:'')+
+    (S.choice!==A&&S.choice!==Dd?`<div class="muted" style="margin-top:4px">いまは「${esc(offName(S.choice))}」。ほかの戦略は今の管理アプリから。</div>`:'')+
     `<div class="muted" style="margin-top:14px">入金: ウィブル証券の米ドルが増えたら bot が自動で見つけ、次の寄りで比率どおりに買います（記録は要りません）。</div>`+
     `<div class="row" style="margin-top:14px"><span style="flex:1"></span>`+
     `<button class="btn red" onclick="openStop()">⛔ 緊急停止</button><button class="btn ghost" onclick="closeOv()">閉じる</button></div>`);
@@ -527,7 +531,7 @@ function opsStats(S){
     `20 年の率は過去の値動きから作った道筋の推定（全損率は上限）。長い歴史（2000〜02 年型の長い下げを含む）の近似では攻めの全損は 2.8%。</div>`;
 }
 async function doStrategy(name){
-  if(!confirm(`戦略を「${name}」に切り替えます。保有は売りません。次の判定から効きます。よろしいですか？`))return;
+  if(!confirm(`戦略を「${offName(name)}」（${name==='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS'?'攻め':name==='LEADBRK_TQQQ + PCR_ADAPT_LS'?'守り':''}）に切り替えます。保有は売りません。次の判定から効きます。よろしいですか？`))return;
   closeOv();await dispatch({action:'strategy_set',strategy:name},'戦略の切り替え',()=>strat().choice===name);
 }
 // ---- 接続と鍵（トークンをパスキーか PIN で暗号化して保存・2026-12-11 もち・S124） ----
