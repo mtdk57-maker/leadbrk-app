@@ -92,6 +92,7 @@ label{font-size:.8em;color:var(--mute)}
     <div class="big" id="heroTitle">—</div>
     <div class="bar" id="heroBar"></div>
     <div class="chips" id="heroChips"></div>
+    <div class="muted" style="font-size:.75em;margin-top:6px">土台：長期的に右肩上がりの QQQ（NASDAQ-100）に、レバレッジをかけて乗る。チップにカーソルを置く（タップ）と各部分戦略の目的・立ち位置・限界が出ます。</div>
     <div id="chipInfo" class="muted" style="display:none;white-space:pre-wrap;font-size:.8em;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"></div>
     <div class="orders" id="heroOrders"></div>
   </div>
@@ -223,16 +224,16 @@ function renderHero(S,L,P){
   // 理由のチップ（色＝そのことが今どちら向きか）
   const ch=[];
   const st=L?(L.stage===0?'平常':L.stage===1?'崩れ 1 段':'崩れ 2 段'):'—';
-  ch.push(chip(L&&L.stage===0?'ok':'warn',`LEADBRK L=${Lv}（${st}）`,TIP.lbk));
+  ch.push(chip(L&&L.stage===0?'ok':'warn',`LEADBRK L=${Lv}（${st}）`,role('lbk')+TIP.lbk));
   if(S.ls&&P){
     const src={small_only:'小口版',v03_only:'v0.3',both:'v0.3 と小口版'}[P.or_source]||'';
-    ch.push(chip(P.hold===0?'bad':(P.blocked?'warn':'ok'),P.hold===0?`PCR OFF（${src||'票'}）`:(P.blocked?'PCR 休止中':'PCR 保有'),TIP.pcr));
+    ch.push(chip(P.hold===0?'bad':(P.blocked?'warn':'ok'),P.hold===0?`PCR OFF（${src||'票'}）`:(P.blocked?'PCR 休止中':'PCR 保有'),role('pcr','cd','y')+TIP.pcr));
     const iv=P.iv; if(iv){const unk=iv.usable===false||iv.src==='none'||iv.chg7==null;
-      ch.push(chip(unk?'warn':(iv.skipped?'warn':'info'),unk?'S3 判定できない':(iv.skipped?'S3 で見送り':iv.flag?'S3 点灯':'S3 消灯'),`いま: VXN ${iv.vxn??iv.est??'—'}・7 取引日の変化 ${pct(iv.chg7)}\n`+TIP.s3));}
-    if(P.bear) ch.push(chip('info',`ベア ${bear}`,TIP.m0));
+      ch.push(chip(unk?'warn':(iv.skipped?'warn':'info'),unk?'S3 判定できない':(iv.skipped?'S3 で見送り':iv.flag?'S3 点灯':'S3 消灯'),role('s3','u6')+`いま: VXN ${iv.vxn??iv.est??'—'}・7 取引日の変化 ${pct(iv.chg7)}\n`+TIP.s3));}
+    if(P.bear) ch.push(chip('info',`ベア ${bear}`,role('m0')+TIP.m0));
   }
-  if(S.v10a&&S.ls){ch.push(chip(vt<1?'warn':'ok',`VT ${vt}`,TIP.vt(S)));
-    ch.push(chip(S.c41state==='本番'?'ok':'info',`C41 ${S.c41state}`,(D.c41&&D.c41.why?'いま: '+D.c41.why+'\n':'')+TIP.c41));}
+  if(S.v10a&&S.ls){ch.push(chip(vt<1?'warn':'ok',`VT ${vt}`,role('k','vt','cg')+TIP.vt(S)));
+    ch.push(chip(S.c41state==='本番'?'ok':'info',`C41 ${S.c41state}`,role('c41','y')+(D.c41&&D.c41.why?'いま: '+D.c41.why+'\n':'')+TIP.c41));}
   if(L&&L.sub&&L.sub.below_ma200) ch.push(chip('warn',`QQQ < MA200（${pct(L.sub.dist_ma200)}）`,TIP.ma200));
   $('heroChips').innerHTML=ch.join('');
   const r=D.reh;
@@ -242,6 +243,21 @@ function renderHero(S,L,P){
 // チップの説明（カーソルを置くと出る・タップでも下に出す。2026-12-18 もち）。
 // 過去の寄与は研究の段階別の分解（review/ladder・2017-07〜・税引き前・k・VT・C41 を掛ける前）の差。C41 は v1.1 の研究の値（毎年の税を引いた後＝make_golden_v10 の tax='annual'）。操作の表の値も税引き後。
 const LADDER_NOTE='順に加えたときの差（LEADBRK → 現金で外す → ベア → 小口版 → M0 → S3）。順番を変えると各要素の差は変わる';
+// 部分戦略の目的・立ち位置・限界（研究 ssot/COMPONENT_ROLES.md・REQUEST_to_bot_2026-12-22_tooltip_component_roles・もち 2026-12-22）。
+// 研究の文のまま。状態（本番・影・一時停止中など）は入れない。各チップの説明の先頭に置く
+const ROLE={
+ lbk:['LEADBRK の段','大きな下げの流れから降りる','すべての土台。現金の日は OFF も C41 も無い','速い急落（1 日の暴落）には間に合わない'],
+ k:['倍率','リスクに合わせてレバを調整する（全体の大きさ）','段と VT に掛かる','20 年の全損・−80% の確率で選んだ値。過去の 1 本の道筋の成績は期待値ではない'],
+ vt:['VT','リスクに合わせてレバを調整する（荒いときは減らす）','ロング（TQQQ・SOXL）だけに掛かり、OFF日のベアには掛からない','荒れの後の急な戻りでは比率が低い'],
+ cg:['CREDIT_GAP_CUT','リスクに合わせてレバを調整する（信用の悪化で減らす）','記録だけ。比率は変えない','検証のデータに疑いがあり前向きに確かめ中'],
+ pcr:['PCR_ADAPT（OFF）','オプション市場の警戒（P/C 比）を読んで、翌日の下げに備える','段が 0 でない日の日中だけ、ロングをベアに替える','効いているのは 2020 年〜。日中だけで、夜の下げは取れない'],
+ cd:['休止 2 日','信号の質を保つ：当たった OFF の直後の「こだま」を止める','OFF明けの 1〜2 日は新しい OFF を出さない','日数そのものに理屈は無い（時期で区切った目安）'],
+ s3:['S3','信号の質を保つ：恐怖が引いた後も P/C が高いまま残る日を止める','VXN ≥ 20 かつ 7 日で −12.5% 以下の日の OFF を止める','反発の予測ではない。VXN が取れない日は点かない'],
+ u6:['S3 の満場一致の例外','信号の質を保つ：6 票は新しい強い信号として止めない','全体 3 ＋ 小口 3 のとき S3 で止めない','効く日は年 1〜2 日'],
+ c41:['C41_SOXL_SWAP','強い方に乗り換えて上乗せする','QQQ が下げた翌日、ロングを SOXL に。OFF日は OFF が優先','2015 年〜だけ効く要素。弱くなると一時停止'],
+ m0:['M0','張り方を整える：OFF日のベアを SQQQ と SOXS から選ぶ','OFF日の銘柄だけ','危険は防がない（銘柄を選ぶだけ）'],
+ y:['案 Y・C47','執行を整える：夜の持ち方と差金決済の柵','比率と OFF に従う','比率を変えたら見送りの日が変わる']};
+const role=(...ks)=>ks.map(k=>{const r=ROLE[k];return `【${r[0]}】\n目的: ${r[1]}\n立ち位置: ${r[2]}\n限界: ${r[3]}`;}).join('\n')+'\n―――\n';
 const TIP={
  lbk:'LEADBRK_TQQQ: 先導株（毎月末に売買代金の上位 18 銘柄を選び、各組を 12 か月持つ）の指数の強さで TQQQ の量を決める。\n'+
   '・REL120 = 先導株の 120 取引日のリターン − QQQ の 120 取引日のリターン\n'+
