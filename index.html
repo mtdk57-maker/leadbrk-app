@@ -168,15 +168,15 @@ let D={};   // 読み込んだもの
 async function loadAll(quiet){
   if(!CONN||!CONN.pat){if(lockInfo())openUnlock();else openConn();return;}
   try{
-    const [cfg,bot,hold,reh,lbk,pcr,perf,health,c41,v10s,comp,usage]=await Promise.all([
+    const [cfg,bot,hold,reh,lbk,pcr,perf,health,c41,v10s,comp,usage,spv]=await Promise.all([
       getFile('config.yaml'),getJson('bot_state.json'),getJson('leadbrk_state/webull_hold.json'),
       getJson('leadbrk_state/webull_rehearsal.json'),getJson('leadbrk_state/dashboard.json'),
       getJson('leadbrk_state/pcr_adapt/dashboard.json'),getJson('leadbrk_state/performance.json'),
       getJson('leadbrk_state/health.json'),getJson('leadbrk_state/v10/c41_auto.json'),
       getJson('leadbrk_state/v10/state.json'),getJson('review/components/state.json'),
-      getJson('leadbrk_state/actions_usage.json')]);
+      getJson('leadbrk_state/actions_usage.json'),getJson('leadbrk_state/stop_preview.json')]);
     if(cfg==null)throw new Error('config.yaml が読めません（トークンの権限を確認）');
-    D={cfg,bot:bot||{},hold:hold||{},reh,lbk,pcr,perf,health,c41,v10s,comp,usage};
+    D={cfg,bot:bot||{},hold:hold||{},reh,lbk,pcr,perf,health,c41,v10s,comp,usage,spv};
     render();
     if(quiet)return;
     if(location.hash==='#stop'){history.replaceState(null,'',location.pathname);openStop();}
@@ -482,25 +482,59 @@ async function dispatch(inputs,label,verify){
     throw new Error(`${label} の反映を確かめられません。少ししてから ↻`);
   }catch(e){toast(e.message,true);return false;}finally{_busy=false;}
 }
+// 停止の画面の「今・次の予定・押した後」（bot が予行・寄り・引けのランで書く leadbrk_state/stop_preview.json・研究 stop_preview・S161）
+// 読めない・古い・止め方が変わった後でも、ボタンは必ず押せる（出すのは「持ち高を読めない」だけ）
+const SPV_WHEN={open:'寄り',close:'引け'};
+function spvState(){
+  const P=D.spv, B=D.bot||{}, lv=B.paused?(Number(B.level)||2):0, hold=!!(D.hold&&D.hold.hold);
+  if(!P||!P.readable)return {ok:false,why:'持ち高を読めない'};
+  const age=(Date.now()-Date.parse(P.generated_at))/3600e3;
+  if(!(age>=0)||age>30)return {ok:false,why:'持ち高を読めない（記録が古い）'};
+  if(Number(P.kill||0)!==lv||!!P.hold!==hold)return {ok:false,why:'止め方を変えた後の予定はまだ無い（次のランで書き直す）'};
+  return {ok:true,P};
+}
+function spvHead(){try{
+  const s=spvState();
+  if(!s.ok)return `<div class="muted">${esc(s.why)}</div>`;
+  const P=s.P, t=new Date(P.generated_at);
+  const when=`${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;
+  const plan=(P.plan||[]).map(x=>`${SPV_WHEN[x.when]}（${esc((P.times||{})[x.when]||'')}）の後 ${esc(x.after)}`).join('／');
+  return `<div class="muted" style="margin-bottom:6px">今：${esc(P.now_text)}（${esc(P.as_of)}・${when} の記録・株数は約）<br>`+
+    `次の予定：${P.out?'<b>OFF日</b>・':''}${plan||'次の判定（日本時間 08:05 ごろ）の後に決まる'}</div>`;
+  }catch(e){return '';}
+}
+function spvWarn(key){try{
+  const s=spvState(); if(!s.ok)return '';
+  const sc=(s.P.scenarios||{})[key]; const w=sc&&sc.warn&&sc.warn[0];
+  return w?`<span style="display:block;color:#fecaca;font-size:12px">⚠ ${esc(w)}</span>`:'';
+  }catch(e){return '';}
+}
+function spvText(key){try{
+  const s=spvState(); if(!s.ok)return `\n（${s.why}）`;
+  const sc=(s.P.scenarios||{})[key]; if(!sc)return '';
+  const rows=(sc.rows||[]).map(r=>`${SPV_WHEN[r.when]}の後：${r.after}${r.same?'（押さない場合と同じ）':`（押さない場合 ${r.base}）`}`);
+  return '\n'+[...(sc.warn||[]).map(w=>'⚠ '+w),...rows].join('\n');
+  }catch(e){return '';}
+}
 function openStop(){
   const B=D.bot||{}, lv=B.paused?(Number(B.level)||2):0, hold=!!(D.hold&&D.hold.hold);
-  openModal(`<h2>⛔ 緊急停止</h2>`+(lv?`<div class="alert bad"><b>いま止めています（段階${lv}）</b></div>`:'')+
-    `<button class="btn red stopbtn" onclick="doStop(2)">止める（何も出さない）<small>おすすめ。保有はそのまま、次の注文から止まる</small></button>`+
-    `<button class="btn stopbtn" style="background:#b45309" onclick="doStop(1)">買いだけ止める<small>売りは続ける</small></button>`+
-    `<button class="btn stopbtn" style="background:#7f1d1d" onclick="doStop(3)">全部売って止める<small>取引時間中ならすぐ TQQQ・ベアを全部売る（取り消せない）</small></button>`+
-    (lv?`<button class="btn green stopbtn" onclick="doResume()">再開する</button>`:'')+
-    `<button class="btn stopbtn" style="background:#334155" onclick="doHold(${!hold})">${hold?'「売らない」をやめる':'売らない'}<small>${hold?'次の寄りで比率に合わせ直す':'税の区分の変更のため。何も売らない・買いは戦略どおり'}</small></button>`+
+  openModal(`<h2>⛔ 緊急停止</h2>`+(lv?`<div class="alert bad"><b>いま止めています（段階${lv}）</b></div>`:'')+spvHead()+
+    `<button class="btn red stopbtn" onclick="doStop(2)">止める（何も出さない）<small>おすすめ。保有はそのまま、次の注文から止まる</small>${spvWarn('stop2')}</button>`+
+    `<button class="btn stopbtn" style="background:#b45309" onclick="doStop(1)">買いだけ止める<small>売りは続ける</small>${spvWarn('stop1')}</button>`+
+    `<button class="btn stopbtn" style="background:#7f1d1d" onclick="doStop(3)">全部売って止める<small>取引時間中ならすぐ TQQQ・ベアを全部売る（取り消せない）</small>${spvWarn('stop3')}</button>`+
+    (lv?`<button class="btn green stopbtn" onclick="doResume()">再開する${spvWarn('resume')}</button>`:'')+
+    `<button class="btn stopbtn" style="background:#334155" onclick="doHold(${!hold})">${hold?'「売らない」をやめる':'売らない'}<small>${hold?'次の寄りで比率に合わせ直す':'税の区分の変更のため。何も売らない・買いは戦略どおり'}</small>${spvWarn(hold?'unhold':'hold')}</button>`+
     `<div class="muted">止めても判定と知らせは続きます。効くのは次の段階（寄り 09:29・引け 5 分前 ET）から。</div>`+
     `<div class="row" style="margin-top:10px"><span style="flex:1"></span><button class="btn ghost" onclick="closeOv()">閉じる</button></div>`);
 }
 async function doStop(level){
   const what={1:'新しい買いを止めます',2:'すべての注文を止めます',3:'TQQQ・ベアを全部売って止めます'}[level];
-  if(!confirm(`${what}。よろしいですか？`))return;
+  if(!confirm(`${what}。よろしいですか？${spvText('stop'+level)}`))return;
   if(level===3&&!confirm('本当に全部売りますか？（取り消せません）'))return;
   closeOv();await dispatch({action:'bot_pause',level:String(level),reason:'管理アプリ v2 の緊急停止'},`停止（段階${level}）`,()=>D.bot&&D.bot.paused&&Number(D.bot.level||2)===level);
 }
-async function doResume(){if(!confirm('自動発注を再開します。よろしいですか？'))return;closeOv();await dispatch({action:'bot_resume'},'再開',()=>D.bot&&!D.bot.paused);}
-async function doHold(on){if(!confirm(on?'「売らない」にします。よろしいですか？':'「売らない」をやめて再開します。よろしいですか？'))return;closeOv();await dispatch({action:on?'wb_hold':'wb_unhold'},on?'売らない':'売らないをやめる',()=>!!(D.hold&&D.hold.hold)===on);}
+async function doResume(){if(!confirm('自動発注を再開します。よろしいですか？'+spvText('resume')))return;closeOv();await dispatch({action:'bot_resume'},'再開',()=>D.bot&&!D.bot.paused);}
+async function doHold(on){if(!confirm((on?'「売らない」にします。よろしいですか？':'「売らない」をやめて再開します。よろしいですか？')+spvText(on?'hold':'unhold')))return;closeOv();await dispatch({action:on?'wb_hold':'wb_unhold'},on?'売らない':'売らないをやめる',()=>!!(D.hold&&D.hold.hold)===on);}
 // 選択の値 → 正式名（研究 REQUEST_to_bot_2026-12-21_admin_label_official_name・core/strategy.display_name と同じ）
 function offName(c){const iv=(cfgGet(D.cfg,'pcr_adapt','iv_rule')||'v0.7')+'_LS';
   return c==='LEADBRK_TQQQ v1.2 + PCR_ADAPT_LS'?'LEADBRK_TQQQ v1.2 + PCR_ADAPT '+iv:c==='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS'?'LEADBRK_TQQQ v1.1 + PCR_ADAPT '+iv:c==='LEADBRK_TQQQ + PCR_ADAPT_LS'?'LEADBRK_TQQQ-D v1.1 + PCR_ADAPT '+iv:
