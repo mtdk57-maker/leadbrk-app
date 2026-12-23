@@ -126,10 +126,6 @@ label{font-size:.8em;color:var(--mute)}
     <div class="k">PCR_ADAPT（OFF の判定）</div>
     <div id="pcr"></div>
   </div>
-  <div class="card c12">
-    <div class="k">部分戦略の状態</div>
-    <div id="prob"></div>
-  </div>
 </div>
 <div class="muted" style="margin:14px 2px">細かいグラフ・表は PC の今の管理アプリ（docs/app/index.html）にあります。</div>
 
@@ -207,7 +203,7 @@ function render(){
   const S=strat(), L=D.lbk, P=D.pcr;
   $('stratName').textContent=S.name;
   $('asOf').textContent=P&&P.as_of?P.as_of+' の終値で判定':'';
-  renderHero(S,L,P); renderEquity(); renderLamps(S); renderLbk(L); renderPcr(P); renderProb(D.prob);
+  renderHero(S,L,P); renderEquity(); renderLamps(S); renderLbk(L); renderPcr(P);
 }
 // 部分戦略の状態（仮採用・仮採用停止と全体の P/C の OFF の停止・leadbrk_state/probation.json・研究 probation_review §4 の言葉・S160）
 const PROB_ROWS=[['small','小口の OFF'],['m0','M0（SOXS の選択）'],['s3','S3'],['full','全体の P/C の OFF']];
@@ -216,36 +212,36 @@ const PROB_STOP={small:'小口だけで決まる OFF日は、TQQQ を持った�
 const PROB_BAD=['仮採用停止','一時停止中','本停止'];
 function probMd(d){if(!d)return '';const t=new Date(d+'T12:00:00Z');return `${t.getUTCFullYear()}-${String(t.getUTCMonth()+1).padStart(2,'0')}-${String(t.getUTCDate()).padStart(2,'0')}`;}
 function probPct(x){return x==null?'—':(x>=0?'+':'−')+Math.abs(x*100).toFixed(1)+'%';}
-function renderProb(Q){
-  try{
-    if(!Q||!Q.components){$('prob').innerHTML='<div class="muted">まだありません（毎朝の判定の前に書きます）</div>';return;}
-    const C=Q.components, rows=[];
-    for(const [k,nm] of PROB_ROWS){
-      const c=C[k]||{}, st=c.state||'—', bad=PROB_BAD.includes(st);
-      let d;
-      if(k==='full'){
-        const L=c.lines||[], sums=c.sums||{};
-        const f=L.find(x=>x[2]==='fast'), s=L.find(x=>x[2]==='slow');
-        const fs=f?sums[String(f[0])]:null, ss=s?sums[String(s[0])]:null;
-        // 窓が埋まるまでは両方とも 11-30 からの合計（研究 §4）。埋まったら窓ごとに（Codex #381）
-        d=(fs!=null&&ss!=null&&Math.abs(fs-ss)<1e-9)
-          ?`11-30 からの合計 ${probPct(fs)}（一時停止の線 ${f?probPct(f[1]):'—'}・${f?f[0]:'—'} 取引日、本停止の線 ${s?probPct(s[1]):'—'}・${s?s[0]:'—'} 取引日）`
-          :`直近 ${f?f[0]:'—'} 取引日の合計 ${probPct(fs)}（一時停止の線 ${f?probPct(f[1]):'—'}）・直近 ${s?s[0]:'—'} 取引日 ${probPct(ss)}（本停止の線 ${s?probPct(s[1]):'—'}）`;
-        d+=
-          (st==='本停止'?'・再開はご自身の操作だけ':st==='一時停止中'?'・合計が 0% 以上に戻ると自動で再開':'');
-      }else{
-        d=`採用（${(c.start||'').slice(5)}）からの合計 ${probPct(c.sum)}（決まりどおりに売買した場合の計算）・線 ${probPct(c.line)}・`+
-          (bad?'0% 以上に戻ると自動で再開':`線まであと ${c.left!=null?(c.left*100).toFixed(1):'—'} pt`)+`・3 か月の確認の終わり ${c.end||'—'}（その後はもちが決める）`;
-      }
-      rows.push(`<div style="padding:6px 0;border-bottom:1px solid var(--line,#333)"><b>${esc(nm)}</b>　<span style="color:${bad?'var(--bad)':'var(--good)'}">${esc(st)}</span>`+
-        `<div class="muted" style="font-size:.85em">${esc(d)}</div>`+(bad?`<div style="font-size:.85em;color:var(--bad)">止めている間：${esc(PROB_STOP[k])}</div>`:'')+`</div>`);
-    }
-    const mode=Q.mode==='auto'?'':'<div class="alert">影（記録だけ）：売買には効かせていません</div>';
-    const age=hoursSince(Q.updated_at), old=(age>120?'<div class="alert bad">5 日以上更新がありません</div>':'')+
-      ((Q.gap||(Q.indeterminate||[]).length)?`<div class="alert bad">${esc((Q.indeterminate||[])[0]||'')} の寄与が分からない → それより後は止める・再開するを判定していません（前の状態のまま）</div>`:'');   // Codex #381
-    $('prob').innerHTML=mode+old+rows.join('')+`<div class="muted" style="font-size:.8em;margin-top:4px">${esc(Q.as_of||'')} の引けの後の状態・次の取引日から効く</div>`;
-  }catch(e){$('prob').innerHTML='<div class="muted">読めません</div>';}
+function probInfo(Q,k){
+  // 1 部品の状態と説明（理由のチップに出す・もち 2026-12-23「部分戦略の状態カードは不要。シグナル表示にまとめて」）
+  const c=(Q.components||{})[k]||{}, st=c.state||'—', bad=PROB_BAD.includes(st);
+  let d;
+  if(k==='full'){
+    const L=c.lines||[], sums=c.sums||{};
+    const f=L.find(x=>x[2]==='fast'), s=L.find(x=>x[2]==='slow');
+    const fs=f?sums[String(f[0])]:null, ss=s?sums[String(s[0])]:null;
+    // 窓が埋まるまでは両方とも 11-30 からの合計（研究 §4）。埋まったら窓ごとに（Codex #381）
+    d=(fs!=null&&ss!=null&&Math.abs(fs-ss)<1e-9)
+      ?`11-30 からの合計 ${probPct(fs)}（一時停止の線 ${f?probPct(f[1]):'—'}・${f?f[0]:'—'} 取引日、本停止の線 ${s?probPct(s[1]):'—'}・${s?s[0]:'—'} 取引日）`
+      :`直近 ${f?f[0]:'—'} 取引日の合計 ${probPct(fs)}（一時停止の線 ${f?probPct(f[1]):'—'}）・直近 ${s?s[0]:'—'} 取引日 ${probPct(ss)}（本停止の線 ${s?probPct(s[1]):'—'}）`;
+    d+=(st==='本停止'?'・再開はご自身の操作だけ':st==='一時停止中'?'・合計が 0% 以上に戻ると自動で再開':'');
+  }else{
+    d=`採用（${(c.start||'').slice(5)}）からの合計 ${probPct(c.sum)}（決まりどおりに売買した場合の計算）・線 ${probPct(c.line)}・`+
+      (bad?'0% 以上に戻ると自動で再開':`線まであと ${c.left!=null?(c.left*100).toFixed(1):'—'} pt`)+`・3 か月の確認の終わり ${c.end||'—'}（その後はもちが決める）`;
+  }
+  if(bad)d+=`\n止めている間：${PROB_STOP[k]}`;
+  // 効かせるかは config（run_pcr_adapt が判定のたびに読む）。記録の mode は最後に書いたランの時点（もち 2026-12-23）
+  if((cfgGet(D.cfg,'pcr_adapt','probation')||'shadow')!=='auto')d+='\n影（記録だけ）：売買には効かせていない';
+  if(Q.gap||(Q.indeterminate||[]).length)d+=`\n${(Q.indeterminate||[])[0]||''} の寄与が分からない → それより後は止める・再開するを判定していない（前の状態のまま）`;
+  if(hoursSince(Q.updated_at)>120)d+='\n5 日以上更新がない';
+  d+=`\n${Q.as_of||''} の引けの後の状態・次の取引日から効く`;
+  return {st,bad,d};
 }
+function probChip(k,label,roleKeys,tip){
+  const Q=D.prob; if(!Q||!Q.components)return '';
+  try{const x=probInfo(Q,k);return chip(x.bad?'bad':'ok',`${label} ${x.st}`,(roleKeys?role(...roleKeys):'')+x.d+(tip?'\n'+tip:''));}catch(e){return '';}
+}
+
 function renderHero(S,L,P){
   const Lv=L&&L.L!=null?L.L:(P&&P.leadbrk_L);
   if(Lv==null){$('heroTitle').textContent='判定がまだありません';return;}
@@ -272,6 +268,8 @@ function renderHero(S,L,P){
     const iv=P.iv; if(iv){const unk=iv.usable===false||iv.src==='none'||iv.chg7==null;
       ch.push(chip(unk?'warn':(iv.skipped?'warn':'info'),unk?'S3 判定できない':(iv.skipped?'S3 で見送り':iv.flag?'S3 点灯':'S3 消灯'),role('s3','u6')+`いま: VXN ${iv.vxn??iv.est??'—'}・7 取引日の変化 ${pct(iv.chg7)}\n`+TIP.s3));}
     if(P.bear) ch.push(chip('info',`ベア ${bear}`,role('m0')+TIP.m0));
+    // 部分戦略の状態（仮採用・仮採用停止と全体の P/C の OFF の停止・S160）
+    ch.push(probChip('full','全体の P/C',null,''),probChip('small','小口版',null,''),probChip('m0','M0',null,''),probChip('s3','S3',null,''));
   }
   if(S.v10a&&S.ls){ch.push(chip(vt<1?'warn':'ok',`VT ${vt}`,role('k','vt','cg')+TIP.vt(S)));
     ch.push(chip(S.c41state==='本番'?'ok':'info',`C41 ${S.c41state}`,role('c41','y')+(D.c41&&D.c41.why?'いま: '+D.c41.why+'\n':'')+TIP.c41));}
@@ -435,13 +433,13 @@ function renderLamps(S){
   const rules=(D.comp&&D.comp.rules)||{}, nm={m0_fast:'M0 の一時停止',m0_slow:'M0 の本停止',off_fast:'OFF の一時停止',off_slow:'OFF の本停止',c41_fast:'C41 の一時停止'};
   const on=Object.keys(nm).filter(k=>rules[k]&&rules[k].on&&k!=='c41_fast');
   L.push({n:'要素の一時停止・本停止',lv:on.length?'warn':'ok',v:on.length?on.map(k=>nm[k]).join('・'):'なし',
-    d:Object.keys(nm).filter(k=>rules[k]).map(k=>`${nm[k]}: ${rules[k].on?'入っている':'なし'}（${pct(rules[k].sum)}）`).join(' ／ ')+(D.prob&&D.prob.mode==='auto'?'。M0 は仮採用の間は「部分戦略」の止め方で決める（ここの M0 の線は使わない）。C41 は上の C41 の欄。OFF は記録と知らせだけ（影）。':'。M0 は止める間 OFF日のベアを SQQQ に（発注に効く）。C41 は上の C41 の欄。OFF は記録と知らせだけ（影）。'),alert:on.length>0});
+    d:Object.keys(nm).filter(k=>rules[k]).map(k=>`${nm[k]}: ${rules[k].on?'入っている':'なし'}（${pct(rules[k].sum)}）`).join(' ／ ')+((cfgGet(D.cfg,'pcr_adapt','probation')||'shadow')==='auto'?'。M0 は仮採用の間は仮採用の止め方で決める（ここの M0 の線は使わない）。C41 は上の C41 の欄。OFF は記録と知らせだけ（影）。':'。M0 は止める間 OFF日のベアを SQQQ に（発注に効く）。C41 は上の C41 の欄。OFF は記録と知らせだけ（影）。'),alert:on.length>0});
   // 部分戦略（仮採用）
   const Q=D.prob;
   if(Q&&Q.components){const st=PROB_ROWS.filter(([k])=>PROB_BAD.includes((Q.components[k]||{}).state));
     const gap=Q.gap||(Q.indeterminate||[]).length;
     L.push({n:'部分戦略',lv:gap?'bad':st.length?'warn':'ok',v:st.length?st.map(([k,n])=>n+' '+Q.components[k].state).join('・'):'すべて動いている',
-      d:(Q.mode==='auto'?'':'影（売買には効かせていない）。')+st.map(([k,n])=>`${n}：${PROB_STOP[k]}`).join(' ／ ')+(st.length?'。':'')+(gap?'寄与の分からない日があり、それより後は判定していない。':'')+'詳しくは「部分戦略の状態」の欄。',alert:st.length>0||!!gap});}
+      d:((cfgGet(D.cfg,'pcr_adapt','probation')||'shadow')==='auto'?'':'影（売買には効かせていない）。')+st.map(([k,n])=>`${n}：${PROB_STOP[k]}`).join(' ／ ')+(st.length?'。':'')+(gap?'寄与の分からない日があり、それより後は判定していない。':'')+'詳しくは「次の取引日の寄り」の理由のチップ。',alert:st.length>0||!!gap});}
   // Actions
   const u=D.usage;
   if(u) L.push({n:'Actions の使用量',lv:u.level==='over'?'warn':'info',v:`${(u.forecast&&u.forecast.used)||'—'} / ${u.quota} 分`,d:`見込み ${(u.forecast&&u.forecast.projected)||'—'} 分（超過の課金は気にしない・S100）。`});
