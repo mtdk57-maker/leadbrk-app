@@ -433,7 +433,7 @@ function renderLamps(S){
   const rules=(D.comp&&D.comp.rules)||{}, nm={m0_fast:'M0 の一時停止',m0_slow:'M0 の本停止',off_fast:'OFF の一時停止',off_slow:'OFF の本停止',c41_fast:'C41 の一時停止'};
   const on=Object.keys(nm).filter(k=>rules[k]&&rules[k].on&&k!=='c41_fast');
   L.push({n:'要素の一時停止・本停止',lv:on.length?'warn':'ok',v:on.length?on.map(k=>nm[k]).join('・'):'なし',
-    d:Object.keys(nm).filter(k=>rules[k]).map(k=>`${nm[k]}: ${rules[k].on?'入っている':'なし'}（${pct(rules[k].sum)}）`).join(' ／ ')+((cfgGet(D.cfg,'pcr_adapt','probation')||'shadow')==='auto'?'。M0 は仮採用の間は仮採用の止め方で決める（ここの M0 の線は使わない）。C41 は上の C41 の欄。OFF は記録と知らせだけ（影）。':'。M0 は止める間 OFF日のベアを SQQQ に（発注に効く）。C41 は上の C41 の欄。OFF は記録と知らせだけ（影）。'),alert:on.length>0});
+    d:Object.keys(nm).filter(k=>rules[k]).map(k=>`${nm[k]}: ${rules[k].on?'入っている':'なし'}（${pct(rules[k].sum)}）`).join(' ／ ')+((cfgGet(D.cfg,'pcr_adapt','probation')||'shadow')==='auto'?'。M0 は仮採用の間は仮採用の止め方で決める（ここの M0 の線は使わない）。C41 は上の C41 の欄。OFF の、ここの月ごとの線は記録と知らせだけ（影）。全体の P/C の OFF を実際に止めるのは、寄りのカードの「全体の P/C」の線。':'。M0 は止める間 OFF日のベアを SQQQ に（発注に効く）。C41 は上の C41 の欄。OFF は記録と知らせだけ（影）。'),alert:on.length>0});
   // 部分戦略（仮採用）
   const Q=D.prob;
   if(Q&&Q.components){const st=PROB_ROWS.filter(([k])=>PROB_BAD.includes((Q.components[k]||{}).state));
