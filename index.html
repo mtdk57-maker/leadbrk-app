@@ -601,11 +601,11 @@ function openOps(){
     `<div class="row" style="margin-top:14px"><span style="flex:1"></span>`+
     `<button class="btn red" onclick="openStop()">⛔ 緊急停止</button><button class="btn ghost" onclick="closeOv()">閉じる</button></div>`);
 }
-// 戦略ごとの研究の値（values_for_app_2026-12-18.csv・2026-12-18 もち「過去 5 年の CAGR・DD・20 年の −80% 率・全損率」）。
+// 戦略ごとの研究の値（values_for_app_2026-12-18.csv・20 年の率は C41 なしの values_for_app_2026-12-24.csv・2026-12-18 もち「過去 5 年の CAGR・DD・20 年の −80% 率・全損率」）。
 // 5 年 = 2021-11-11〜2026-11-10。20 年の率は過去の値動きから作った道筋の推定（全損は上限＝95% の信頼の上側）。
 const OPS_STATS=[
-  {n:'LEADBRK_TQQQ v1.1（攻め）',y5:'215.2%',d5:'−48.3%',y5n:'144.0%',d5n:'−33.4%',p80:'1.91%',ruin:'0.208%'},
-  {n:'LEADBRK_TQQQ-D v1.1（守り）',y5:'167.5%',d5:'−40.0%',y5n:'118.8%',d5n:'−31.1%',p80:'0.18%',ruin:'0.007%'}];
+  {n:'LEADBRK_TQQQ v1.1（攻め）',y5:'215.2%',d5:'−48.3%',y5n:'144.0%',d5n:'−33.4%',p80:'0.76%',ruin:'0.092%'},
+  {n:'LEADBRK_TQQQ-D v1.1（守り）',y5:'167.5%',d5:'−40.0%',y5n:'118.8%',d5n:'−31.1%',p80:'0.03%',ruin:'0.005%'}];
 function opsStats(S){
   const th='style="text-align:right;padding:3px 6px;font-weight:400"', td='style="text-align:right;padding:3px 6px"';
   return `<table style="width:100%;margin-top:10px;font-size:.82em;border-collapse:collapse">`+
@@ -613,7 +613,7 @@ function opsStats(S){
     OPS_STATS.map(r=>`<tr><td style="padding:3px 6px">${esc(r.n)}</td><td ${td}>${r.y5n}</td>`+
       `<td ${td}>${r.d5n}</td><td ${td}>${r.p80}</td><td ${td}>${r.ruin}</td></tr>`).join('')+
     `</table><div class="muted" style="font-size:.75em;margin-top:4px">5 年 = 2021-11〜2026-11・毎年の税を引いた後。`+
-    `20 年の率は過去の値動きから作った道筋の推定（全損率は上限）で、今は C41 込みの研究の値（なしの値を研究に依頼中）。長い歴史（2000〜02 年型の長い下げを含む）の近似では攻めの全損は 2.8%。</div>`;
+    `20 年の率は過去の値動きから作った道筋の推定（全損率は上限）で、OFF日の売買は入っていない（研究 values_for_app_2026-12-24）。</div>`;
 }
 async function doStrategy(name){
   if(!confirm(`戦略を「${offName(name)}」（${name==='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS'||name==='LEADBRK_TQQQ v1.2 + PCR_ADAPT_LS'?'攻め':name==='LEADBRK_TQQQ + PCR_ADAPT_LS'?'守り':''}）に切り替えます。保有は売りません。次の判定から効きます。よろしいですか？`))return;
