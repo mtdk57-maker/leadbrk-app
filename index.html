@@ -196,7 +196,8 @@ function strat(){
   const c41raw=c41m==='true'?'本番':(c41m==='auto'?((D.c41&&D.c41.state)||'一時停止中'):'予行中');
   const c41state=c41raw==='本番'?'採用中':(c41raw==='一時停止中'&&!(D.c41&&(D.c41.live_since||D.c41.first_live))&&c41m!=='true'?'一時停止中（未開始）':c41raw);
   const lbName=v10a?P.name:'LEADBRK_TQQQ '+((D.lbk&&D.lbk.version)||'');
-  const name=ls?`${lbName} ＋ PCR_ADAPT ${ivRule}_LS`+(v10a&&c41state!=='採用中'?`（C41 は${c41state}）`:''):choice;
+  // C41 は仮採用にもなっていないので画面に出さない（もち 2026-12-24）。採用中になったときだけ名前に足す
+  const name=ls?`${lbName} ＋ PCR_ADAPT ${ivRule}_LS`+(v10a&&c41state==='採用中'?'＋C41':''):choice;
   return {active,ls,choice,variant,v10a,k:P.k,vtTarget:P.vt,vtHalf:!!P.half,exec,c41state,name};
 }
 
@@ -277,21 +278,21 @@ function renderHero(S,L,P){
     if(P.bear) ch.push(chip(pm&&pm.bad?'warn':'info',`ベア ${bear}`+(tag(pm)?`（M0 ${tag(pm)}）`:''),role('m0')+TIP.m0+dt('M0',pm)));
   }
   if(S.v10a&&S.ls){ch.push(chip(vt<1?'warn':'ok',`VT ${vt}`,role('k','vt','cg')+TIP.vt(S)));
-    ch.push(chip(S.c41state==='採用中'?'ok':'info',`C41 ${S.c41state}`,role('c41','y')+(D.c41&&D.c41.why?'いま: '+D.c41.why+'\n':'')+TIP.c41));}
+    if(S.c41state==='採用中') ch.push(chip('ok','C41 採用中',role('c41','y')+TIP.c41));}   // 採用中でなければ出さない（もち 2026-12-24）
   $('heroChips').innerHTML=ch.join('');
   const r=D.reh;
   $('heroOrders').innerHTML=r&&r.planned&&r.planned.length?`予定の注文（${esc(r.session)}・予行）: `+
     r.planned.map(o=>`<b>${o.side==='BUY'?'買い':'売り'} ${esc(o.symbol)} ${o.quantity} 株</b>`).join('　'):(r?'予定の注文: なし（比率どおり）':'');
 }
 // チップの説明（カーソルを置くと出る・タップでも下に出す。2026-12-18 もち）。
-// 過去の寄与は研究の段階別の分解（review/ladder・2017-07〜・税引き前・k・VT・C41 を掛ける前）の差。C41 は v1.1 の研究の値（毎年の税を引いた後＝make_golden_v10 の tax='annual'）。操作の表の値も税引き後。
+// 過去の寄与は研究の段階別の分解（review/ladder・2017-07〜・税引き前・k・VT を掛ける前）の差。操作の表の値も税引き後。
 const LADDER_NOTE='順に加えたときの差（LEADBRK → 現金で外す → ベア → 小口版 → M0 → S3）。順番を変えると各要素の差は変わる。\n過去の 1 本の道筋の値で、これからの成績の見込みではない（期間を分けると大きく変わる）。';
 // 部分戦略の目的・立ち位置・限界（研究 ssot/COMPONENT_ROLES.md・REQUEST_to_bot_2026-12-22_tooltip_component_roles・もち 2026-12-22）。
 // 研究の文のまま。状態（本番・影・一時停止中など）は入れない。各チップの説明の先頭に置く
 const ROLE={
- lbk:['LEADBRK の段','大きな下げの流れから降りる','すべての土台。現金の日は OFF も C41 も無い','速い急落（1 日の暴落）には間に合わない'],
+ lbk:['LEADBRK の段','大きな下げの流れから降りる','すべての土台。現金の日は OFF も無い','速い急落（1 日の暴落）には間に合わない'],
  k:['倍率','リスクに合わせてレバを調整する（全体の大きさ）','段と VT に掛かる','20 年の全損・−80% の確率で選んだ値。過去の 1 本の道筋の成績は期待値ではない'],
- vt:['VT','リスクに合わせてレバを調整する（荒いときは減らす）','ロング（TQQQ・SOXL）だけに掛かり、OFF日のベアには掛からない','荒れの後の急な戻りでは比率が低い'],
+ vt:['VT','リスクに合わせてレバを調整する（荒いときは減らす）','ロング（TQQQ）だけに掛かり、OFF日のベアには掛からない','荒れの後の急な戻りでは比率が低い'],
  cg:['CREDIT_GAP_CUT','リスクに合わせてレバを調整する（信用の悪化で減らす）','記録だけ。比率は変えない','検証のデータに疑いがあり前向きに確かめ中'],
  pcr:['PCR_ADAPT（OFF）','オプション市場の警戒（P/C 比）を読んで、翌日の下げに備える','段が 0 でない日の日中だけ、ロングをベアに替える','効いているのは 2020 年〜。日中だけで、夜の下げは取れない'],
  cd:['休止 2 日','信号の質を保つ：当たった OFF の直後の「こだま」を止める','OFF明けの 1〜2 日は新しい OFF を出さない','日数そのものに理屈は無い（時期で区切った目安）'],
@@ -307,7 +308,7 @@ const TIP={
   '・退出: REL120 が全履歴の分位 10% 未満が 5 取引日続くと L=1.5、さらに 5 取引日で L=0。退出中は深さで TQQQ を下げる（分位 10% 未満 80%・7.5% 60%・5% 40%・2.5% 20%・1% 0%）\n'+
   '・復帰: QQQ の終値 > 50・100・200 日線 かつ REL120 ≥ 分位 10% で L=3（全力）\n'+
   '・MA200 退避: 1 年高値から −30% の日から 252 取引日のうちに QQQ < 200 日線 → 退避\n'+
-  '過去の寄与（2017-07〜2026-11、税引き前）: 47.6%（単独・k・VT・C41 の前）\n'+LADDER_NOTE,
+  '過去の寄与（2017-07〜2026-11、税引き前）: 47.6%（単独・k・VT の前）\n'+LADDER_NOTE,
  pcr:'PCR_ADAPT v0.7_LS（OFF日）: QQQ オプションのプット・コールの比から、翌取引日の日中を TQQQ から外す。\n'+
   '・x = ln(プット ÷ コール) を 252 日で z にし、126・252・504 日の窓で「z → 翌日の TQQQ の日中」を回帰。予測 < 0 かつ t < −1.0 の窓が 2 つ以上で OFF\n'+
   '・v0.3（出来高・満期 0〜1 日の割合が 63 日平均 30% 以上のときだけ有効）と小口版（1 件 10 枚以下の約定の枚数）のどちらかが OFF なら OFF\n'+
@@ -431,19 +432,20 @@ function renderLamps(S){
     d:(stale?'健全性の更新が 5 日以上ありません（判定ランが止まっている可能性）。':'')+items.map(i=>`${i.item}: ${i.msg}`).join(' ／ '),alert:stale||items.length>0});
   const P=D.pcr;
   if(P&&(P.fetch_ok===false||P.fetch_ok==='False')) L.push({n:'PCR の取得',lv:'bad',v:'失敗',d:'取得に失敗したので OFF にしません。'+(P.note||''),alert:true});
-  // C41
-  if(S.v10a) L.push({n:'C41（SOXL 入れ替え）',lv:(S.c41state==='本停止'||S.c41state==='停止')?'bad':(S.c41state==='採用中'?'ok':'info'),v:S.c41state,d:(D.c41&&D.c41.why)||'',alert:(S.c41state==='本停止'||S.c41state==='停止')});
-  // 要素の停止の影
-  const rules=(D.comp&&D.comp.rules)||{}, nm={m0_fast:'M0 の一時停止',m0_slow:'M0 の本停止',off_fast:'OFF の一時停止',off_slow:'OFF の本停止',c41_fast:'C41 の一時停止'};
-  const on=Object.keys(nm).filter(k=>rules[k]&&rules[k].on&&k!=='c41_fast');
-  L.push({n:'要素の一時停止・本停止',lv:on.length?'warn':'ok',v:on.length?on.map(k=>nm[k]).join('・'):'なし',
-    d:Object.keys(nm).filter(k=>rules[k]).map(k=>`${nm[k]}: ${rules[k].on?'入っている':'なし'}（${pct(rules[k].sum)}）`).join(' ／ ')+((cfgGet(D.cfg,'pcr_adapt','probation')||'shadow')==='auto'?'。M0 は仮採用の間は仮採用の止め方で決める（ここの M0 の線は使わない）。C41 は上の C41 の欄。OFF の、ここの月ごとの線は記録と知らせだけ（影）。全体の P/C の OFF を実際に止めるのは、寄りのカードの「全体の P/C」の線。':'。M0 は止める間 OFF日のベアを SQQQ に（発注に効く）。C41 は上の C41 の欄。OFF は記録と知らせだけ（影）。'),alert:on.length>0});
-  // 部分戦略（仮採用）
-  const Q=D.prob;
-  if(Q&&Q.components){const st=PROB_ROWS.filter(([k])=>PROB_BAD.includes((Q.components[k]||{}).state));
-    const gap=Q.gap||(Q.indeterminate||[]).length;
-    L.push({n:'部分戦略',lv:gap?'bad':st.length?'warn':'ok',v:st.length?st.map(([k,n])=>n+' '+Q.components[k].state).join('・'):'すべて動いている',
-      d:((cfgGet(D.cfg,'pcr_adapt','probation')||'shadow')==='auto'?'':'影（売買には効かせていない）。')+st.map(([k,n])=>`${n}：${PROB_STOP[k]}`).join(' ／ ')+(st.length?'。':'')+(gap?'寄与の分からない日があり、それより後は判定していない。':'')+'詳しくは「次の取引日の寄り」の理由のチップ。',alert:st.length>0||!!gap});}
+  // 部分戦略（仮採用・仮採用停止と全体の P/C の OFF の停止・S160）と要素の月ごとの線（影）を 1 つに（もち 2026-12-24「重複しているのでまとめて」）。
+  // C41 は仮採用にもなっていないので出さない（もち 2026-12-24）
+  const rules=(D.comp&&D.comp.rules)||{}, auto=(cfgGet(D.cfg,'pcr_adapt','probation')||'shadow')==='auto';
+  const Q=D.prob, gap=Q&&(Q.gap||(Q.indeterminate||[]).length);
+  const st=Q&&Q.components?PROB_ROWS.filter(([k])=>PROB_BAD.includes((Q.components[k]||{}).state)):[];
+  const offLn=['off_fast','off_slow'].filter(k=>rules[k]).map(k=>`${k==='off_fast'?'一時停止':'本停止'} ${rules[k].on?'入っている':'なし'}（${pct(rules[k].sum)}）`);
+  const m0Ln=!auto&&rules.m0_fast&&rules.m0_fast.on;                                 // 仮採用を効かせない間だけ M0 の月ごとの線が売買に効く
+  L.push({n:'部分戦略',lv:gap?'bad':(st.length||m0Ln)?'warn':'ok',
+    v:st.length?st.map(([k,n])=>n+' '+Q.components[k].state).join('・'):(m0Ln?'M0 の一時停止':'すべて動いている'),
+    d:(auto?'':'仮採用の止め方は影（売買には効かせていない）。')+st.map(([k,n])=>`${n}：${PROB_STOP[k]}`).join(' ／ ')+(st.length?'。':'')+
+      (gap?'寄与の分からない日があり、それより後は判定していない。':'')+
+      (offLn.length?`OFF の月ごとの線（記録と知らせだけ・影）: ${offLn.join('・')}。`:'')+
+      (m0Ln?'M0 の月ごとの一時停止が入っている → OFF日のベアは SQQQ。':'')+'詳しくは「次の取引日の寄り」の理由のチップ。',
+    alert:st.length>0||!!gap||!!m0Ln});
   // Actions
   const u=D.usage;
   if(u) L.push({n:'Actions の使用量',lv:u.level==='over'?'warn':'info',v:`${(u.forecast&&u.forecast.used)||'—'} / ${u.quota} 分`,d:`見込み ${(u.forecast&&u.forecast.projected)||'—'} 分（超過の課金は気にしない・S100）。`});
@@ -608,10 +610,10 @@ function opsStats(S){
   const th='style="text-align:right;padding:3px 6px;font-weight:400"', td='style="text-align:right;padding:3px 6px"';
   return `<table style="width:100%;margin-top:10px;font-size:.82em;border-collapse:collapse">`+
     `<tr class="muted"><th style="text-align:left;padding:3px 6px;font-weight:400">戦略</th><th ${th}>5 年 CAGR</th><th ${th}>5 年 最大下落</th><th ${th}>20 年 −80% 率</th><th ${th}>20 年 全損率</th></tr>`+
-    OPS_STATS.map(r=>`<tr><td style="padding:3px 6px">${esc(r.n)}</td><td ${td}>${r.y5}<br><small class="muted">C41 なし ${r.y5n}</small></td>`+
-      `<td ${td}>${r.d5}<br><small class="muted">C41 なし ${r.d5n}</small></td><td ${td}>${r.p80}</td><td ${td}>${r.ruin}</td></tr>`).join('')+
-    `</table><div class="muted" style="font-size:.75em;margin-top:4px">5 年 = 2021-11〜2026-11・毎年の税を引いた後・上の値は C41 込み（いま C41 は${esc(S.c41state||'一時停止中')}）。`+
-    `20 年の率は過去の値動きから作った道筋の推定（全損率は上限）。長い歴史（2000〜02 年型の長い下げを含む）の近似では攻めの全損は 2.8%。</div>`;
+    OPS_STATS.map(r=>`<tr><td style="padding:3px 6px">${esc(r.n)}</td><td ${td}>${r.y5n}</td>`+
+      `<td ${td}>${r.d5n}</td><td ${td}>${r.p80}</td><td ${td}>${r.ruin}</td></tr>`).join('')+
+    `</table><div class="muted" style="font-size:.75em;margin-top:4px">5 年 = 2021-11〜2026-11・毎年の税を引いた後。`+
+    `20 年の率は過去の値動きから作った道筋の推定（全損率は上限）で、今は C41 込みの研究の値（なしの値を研究に依頼中）。長い歴史（2000〜02 年型の長い下げを含む）の近似では攻めの全損は 2.8%。</div>`;
 }
 async function doStrategy(name){
   if(!confirm(`戦略を「${offName(name)}」（${name==='LEADBRK_TQQQ v1.1 + PCR_ADAPT_LS'||name==='LEADBRK_TQQQ v1.2 + PCR_ADAPT_LS'?'攻め':name==='LEADBRK_TQQQ + PCR_ADAPT_LS'?'守り':''}）に切り替えます。保有は売りません。次の判定から効きます。よろしいですか？`))return;
